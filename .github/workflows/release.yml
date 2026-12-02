@@ -25,6 +25,7 @@ on:
       - 'scripts/mac-syntax-check.sh'
       - 'scripts/win11-arm.sh'
       - 'scripts/terminal-mac.sh'
+      - 'scripts/mac-runner.sh'
   workflow_dispatch:
 
 permissions:
