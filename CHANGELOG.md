@@ -1,3 +1,18 @@
+## [1.48.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.47.0...v1.48.0) (2026-12-02)
+
+### Added
+- **Local playback** ([#60](https://github.com/santiagorod92/foo_navidrome/pull/60), thanks @chu-shen):
+  *Preferences › Tools › Navidrome › Local Playback* plays tracks from the same files on a local
+  disk or a mounted share (SMB on Windows, `/Volumes/…` on macOS) instead of streaming them, so they
+  play in their original format with instant seeking (DSD and hi-res included). Navidrome still
+  provides the tags, ratings, play counts, scrobbling, cover art and lyrics, and a *Stream as*
+  transcoding setting is bypassed on purpose. Turn on **Report Real Path** for the `foo_navidrome`
+  player in Navidrome's *Settings › Players*, then add one `server path=local path` line per
+  library, e.g. `/music=D:\Music` or `/music=/Volumes/Music`. A track whose file is missing, or whose
+  path has no mapping, keeps streaming; an offline copy still wins over a mapped file, and prefetch
+  pauses while local playback is on. The server must still be reachable, since it supplies each
+  track's real path. If the log says the server sent no real path, Report Real Path is still off.
+
 ## [1.47.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.46.1...v1.47.0) (2026-11-25)
 
 ### Added
