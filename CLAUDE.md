@@ -381,6 +381,7 @@ GUIDs for cfg vars, prefs pages, menu commands, services and UI elements all liv
 | Audio properties | (fields of every song) `bitRate`, `samplingRate`, `bitDepth`, `channelCount` | Technical info `bitrate`, `samplerate`, `bitspersample`, `channels` (`trackTechInfoFields`); replaced by the stream's own values while playing (`captureStreamInfo`) |
 | Seek in transcoded streams | `stream.view` `timeOffset` (OpenSubsonic `transcodeOffset`) | `TrackDecoder::seek` reopens the stream when the decoder can't seek |
 | Play queue | `getPlayQueue.view`, `savePlayQueue.view` | File › Save Play Queue to Navidrome / Restore Play Queue from Navidrome (shared `NavidromePlayQueue.cpp`) |
+| Local playback | `getSong.view` `path` (needs Report Real Path on the player) | *Preferences › Tools › Navidrome › Local Playback*: `server path=local path` lines; `TrackDecoder::openLocal` plays the mapped file, falls back to the stream |
 | Offline copies + prefetch | `download.view` (pinned), `stream.view` (prefetch) | Browser + playlist context menu Make Available Offline / Remove Offline Copy; *Advanced › Tools* prefetch toggle + MB limit; `TrackDecoder` plays the local copy first |
 | Last.fm API key | (none, client-side) | *Preferences › Tools › Navidrome › Last.fm API key*: enables the Artist Info last.fm fallback |
 | UI language | (none, client-side) | *Preferences › Tools › Navidrome › Language* (Automatic / English / Español / Português / 中文 / 日本語 / Français / Deutsch / Русский), restart to apply |
@@ -543,6 +544,8 @@ One resolver: `scripts/version.sh` → `version_generated.h` (gitignored) → `D
 - Subsonic salt stored in `cfg_salt`, default `"fb2k_navidrome"`.
 
 - GUIDs live in `NavidromeGuids.h` (`navidrome::guids::*`). Regenerate when forking.
+
+- **Local playback maps the server's real path to a file on this machine** (2026-12). `LocalPaths.h` (SDK-free, `tests/LocalPathsTests.cpp`) parses `server path=local path` lines (`#` comments, LF/CRLF/CR, longest prefix first, a trailing separator stripped, ASCII case-insensitive only on Windows). `TrackDecoder::openLocal()` tries cache → local file → stream, so an offline copy wins over a mapped file; no mapping or no readable file falls back to streaming and logs it. Without Report Real Path, Navidrome doesn't send an empty `path` but a fake relative one (`Artist/Album/01 - Title.flac`), so `isAbsoluteServerPath()` is the test for "no real path" (one WARN per session naming the setting); a real path with no mapping is one WARN per server root (`serverPathRoot()`, e.g. `/music2`), not per track; a remainder with a `..` segment never maps (`hasParentSegment()`: the path comes from the server and must not reach files outside the mapped folder). The Mac page writes live like the others but logs only when the mapping count changes. Local playback still needs the server: the path comes from `getSong`, so with the server down the track streams (and fails) like before. `g_serverPaths` (mutex, cleared when the server URL changes) keeps the `getSong` round-trip off the playback path; it only caches real paths, so turning Report Real Path on takes effect without a restart. Prefetch is skipped while local playback is on. The **Local Playback** settings page (`0x0b,0x01`–`0x0b,0x03`) holds the switch and the mapping text.
 
 ## Gotchas
 

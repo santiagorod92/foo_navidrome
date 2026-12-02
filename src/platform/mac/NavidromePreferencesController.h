@@ -6,3 +6,6 @@
 
 @interface NavidromeAudioMusePrefsController : NSViewController
 @end
+
+@interface NavidromeLocalPrefsController : NSViewController
+@end

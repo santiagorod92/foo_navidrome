@@ -170,6 +170,7 @@
     <ClCompile Include="RadioPrefsWin.cpp" />
     <ClCompile Include="LibrariesPrefsWin.cpp" />
     <ClCompile Include="BrowserSectionsPrefsWin.cpp" />
+    <ClCompile Include="NavidromeLocalPrefsWin.cpp" />
     <ClCompile Include="NavidromeUiElementWin.cpp" />
     <ClCompile Include="NavidromeColumnsUiWin.cpp" />
     <ClCompile Include="..\..\..\third_party\columns_ui-sdk\ui_extension.cpp">
@@ -218,6 +219,7 @@
     <ClInclude Include="..\..\core\NavidromeLastFm.h" />
     <ClInclude Include="..\..\core\OfflineCache.h" />
     <ClInclude Include="..\..\core\ScrobbleQueue.h" />
+    <ClInclude Include="..\..\core\LocalPaths.h" />
     <ClInclude Include="..\..\core\ServerProfiles.h" />
     <ClInclude Include="..\..\core\I18n.h" />
     <ClInclude Include="..\..\core\NavidromeSdkGlue.h" />

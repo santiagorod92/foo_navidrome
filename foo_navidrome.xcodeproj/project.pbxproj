@@ -32,6 +32,7 @@
 		FE0BADC30000000000000002 /* NavidromeLibrariesPrefsController.mm in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADC30000000000000001 /* NavidromeLibrariesPrefsController.mm */; };
 		FE0BADC40000000000000002 /* NavidromeBrowserSectionsPrefsController.mm in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADC40000000000000001 /* NavidromeBrowserSectionsPrefsController.mm */; };
 		FE0BADC50000000000000002 /* NavidromeAudioMusePrefsController.mm in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADC50000000000000001 /* NavidromeAudioMusePrefsController.mm */; };
+		FE0BADCD0000000000000002 /* NavidromeLocalPrefsController.mm in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADCD0000000000000001 /* NavidromeLocalPrefsController.mm */; };
 		FE0BADC60000000000000002 /* NavidromePlaylistSync.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADC60000000000000001 /* NavidromePlaylistSync.cpp */; };
 		FE0BADC70000000000000002 /* NavidromeTrackInput.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADC70000000000000001 /* NavidromeTrackInput.cpp */; };
 		FE0BADC80000000000000002 /* NavidromeBrowserEnqueue.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADC80000000000000001 /* NavidromeBrowserEnqueue.cpp */; };
@@ -86,6 +87,7 @@
 		FE0BADC30000000000000001 /* NavidromeLibrariesPrefsController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = NavidromeLibrariesPrefsController.mm; sourceTree = "<group>"; };
 		FE0BADC40000000000000001 /* NavidromeBrowserSectionsPrefsController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = NavidromeBrowserSectionsPrefsController.mm; sourceTree = "<group>"; };
 		FE0BADC50000000000000001 /* NavidromeAudioMusePrefsController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = NavidromeAudioMusePrefsController.mm; sourceTree = "<group>"; };
+		FE0BADCD0000000000000001 /* NavidromeLocalPrefsController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = NavidromeLocalPrefsController.mm; sourceTree = "<group>"; };
 		FE0BADC60000000000000001 /* NavidromePlaylistSync.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = NavidromePlaylistSync.cpp; sourceTree = "<group>"; };
 		FE0BADC70000000000000001 /* NavidromeTrackInput.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = NavidromeTrackInput.cpp; sourceTree = "<group>"; };
 		FE0BADC80000000000000001 /* NavidromeBrowserEnqueue.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = NavidromeBrowserEnqueue.cpp; sourceTree = "<group>"; };
@@ -211,6 +213,7 @@
 			isa = PBXGroup;
 			children = (
 				FE0BADC50000000000000001 /* NavidromeAudioMusePrefsController.mm */,
+				FE0BADCD0000000000000001 /* NavidromeLocalPrefsController.mm */,
 				FE0BADC40000000000000001 /* NavidromeBrowserSectionsPrefsController.mm */,
 				FE0BADC30000000000000001 /* NavidromeLibrariesPrefsController.mm */,
 				FE0BADC20000000000000001 /* NavidromeRadioPrefsController.mm */,
@@ -325,6 +328,7 @@
 				FE0BADC70000000000000002 /* NavidromeTrackInput.cpp in Sources */,
 				FE0BADC60000000000000002 /* NavidromePlaylistSync.cpp in Sources */,
 				FE0BADC50000000000000002 /* NavidromeAudioMusePrefsController.mm in Sources */,
+				FE0BADCD0000000000000002 /* NavidromeLocalPrefsController.mm in Sources */,
 				FE0BADC40000000000000002 /* NavidromeBrowserSectionsPrefsController.mm in Sources */,
 				FE0BADC30000000000000002 /* NavidromeLibrariesPrefsController.mm in Sources */,
 				FE0BADC20000000000000002 /* NavidromeRadioPrefsController.mm in Sources */,

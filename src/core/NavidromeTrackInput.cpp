@@ -10,6 +10,7 @@
 #include "NavidromeTrackInput.h"
 #include "SubsonicTypes.h"
 #include "NavidromeSettings.h"
+#include "LocalPaths.h"
 #include "NavidromeOfflineCache.h"
 #include "NavidromeSmartFade.h"
 #include <SDK/cfg_var.h>
@@ -22,6 +23,9 @@
 #include <SDK/contextmenu.h>
 #include <SDK/album_art_helpers.h>
 #include <SDK/threaded_process.h>
+#include <mutex>
+#include <unordered_map>
+#include <unordered_set>
 #include <SDK/menu.h>
 #include <SDK/popup_message.h>
 #include <SDK/initquit.h>
@@ -75,6 +79,63 @@ bool navidrome::applyPlayStats(file_info& info, const PlayStats& plays) {
     return changed;
 }
 
+namespace {
+
+std::mutex g_serverPathMutex;
+std::unordered_map<std::string, std::string> g_serverPaths;
+std::string g_serverPathsForUrl;
+std::once_flag g_localGetSongWarned;
+
+std::string serverPathForTrack(const std::string& id) {
+    const std::string serverUrl = navidrome::cfg_server_url.get().c_str();
+    {
+        std::lock_guard<std::mutex> lock(g_serverPathMutex);
+        if (g_serverPathsForUrl != serverUrl) {
+            g_serverPaths.clear();
+            g_serverPathsForUrl = serverUrl;
+        }
+        const auto it = g_serverPaths.find(id);
+        if (it != g_serverPaths.end()) return it->second;
+    }
+    navidrome::Song song;
+    std::string error;
+    if (!navidrome::libraryClient().getSong(id, song, error)) {
+        std::call_once(g_localGetSongWarned, [&error] {
+            NAVIDROME_WARN("Input", "getSong failed for local playback, streaming instead (" + error + ")");
+        });
+        return {};
+    }
+    if (!navidrome::isAbsoluteServerPath(song.path)) return song.path;
+    std::lock_guard<std::mutex> lock(g_serverPathMutex);
+    g_serverPaths[id] = song.path;
+    return song.path;
+}
+
+bool usesWindowsPaths() {
+#ifdef _WIN32
+    return true;
+#else
+    return false;
+#endif
+}
+
+std::string localFileName(const std::string& path) {
+    const std::size_t separator = path.find_last_of("/\\");
+    return separator == std::string::npos ? path : path.substr(separator + 1);
+}
+
+std::once_flag g_localNoMappings;
+std::once_flag g_localNoPath;
+std::mutex g_unmappedRootsMutex;
+std::unordered_set<std::string> g_unmappedRoots;
+
+bool firstUnmappedRoot(const std::string& root) {
+    std::lock_guard<std::mutex> lock(g_unmappedRootsMutex);
+    return g_unmappedRoots.insert(root).second;
+}
+
+}
+
 void navidrome::TrackDecoder::open(const TrackURI& track, unsigned flags, abort_callback& abort) {
     m_track = track;
     m_flags = flags;
@@ -93,11 +154,13 @@ void navidrome::TrackDecoder::open(const TrackURI& track, unsigned flags, abort_
         }
     }
     if (!openCached(abort)) {
-        openAt(0.0, abort);
-        if (!m_decoder->can_seek()) {
-            m_seekByReopen = libraryCore().canSeekByTimeOffset();
-            NAVIDROME_LOG("Input", std::string("stream not seekable; seek by timeOffset ")
-                          + (m_seekByReopen ? "enabled (transcodeOffset)" : "unavailable"));
+        if (!openLocal(abort)) {
+            openAt(0.0, abort);
+            if (!m_decoder->can_seek()) {
+                m_seekByReopen = libraryCore().canSeekByTimeOffset();
+                NAVIDROME_LOG("Input", std::string("stream not seekable; seek by timeOffset ")
+                              + (m_seekByReopen ? "enabled (transcodeOffset)" : "unavailable"));
+            }
         }
     }
     if (m_track.clipStart > 0.0) {
@@ -126,6 +189,53 @@ bool navidrome::TrackDecoder::openCached(abort_callback& abort) {
         return false;
     }
     NAVIDROME_LOG("Input", "id=" + m_track.id + " playing offline copy " + cached);
+    return true;
+}
+
+bool navidrome::TrackDecoder::openLocal(abort_callback& abort) {
+    if (!cfg_local_playback.get()) return false;
+    const auto mappings = parsePathMappings(cfg_local_paths.get().c_str());
+    if (mappings.empty()) {
+        std::call_once(g_localNoMappings, [] {
+            NAVIDROME_NOTE("Input", "local playback is on but has no path mappings; streaming");
+        });
+        return false;
+    }
+    const std::string serverPath = serverPathForTrack(m_track.id);
+    if (!isAbsoluteServerPath(serverPath)) {
+        std::call_once(g_localNoPath, [&serverPath] {
+            NAVIDROME_WARN("Input", "local playback: the server sent no real path (\"" + serverPath
+                           + "\"); turn on Report Real Path for this player in Navidrome. Streaming");
+        });
+        return false;
+    }
+    if (hasParentSegment(serverPath)) {
+        NAVIDROME_WARN("Input", "id=" + m_track.id + " server path has a '..' segment, streaming instead");
+        return false;
+    }
+    const std::string localPath = mapMediaPath(serverPath, mappings, usesWindowsPaths());
+    if (localPath.empty()) {
+        if (firstUnmappedRoot(serverPathRoot(serverPath)))
+            NAVIDROME_WARN("Input", "local playback: no mapping for server paths under "
+                           + serverPathRoot(serverPath) + " (e.g. " + serverPath + "); streaming them");
+        return false;
+    }
+    try {
+        service_ptr_t<input_decoder> decoder;
+        input_entry::g_open_for_decoding(decoder, nullptr, localPath.c_str(), abort, true);
+        if (decoder.is_empty()) throw exception_io_data();
+        decoder->initialize(0, m_flags, abort);
+        m_decoder = decoder;
+        captureStreamInfo(abort);
+    } catch (const exception_aborted&) {
+        throw;
+    } catch (const std::exception& e) {
+        NAVIDROME_WARN("Input", "id=" + m_track.id + " local file unreadable (" + e.what()
+                       + "), streaming instead: " + localFileName(localPath));
+        return false;
+    }
+    if (!m_decoder->can_seek()) NAVIDROME_WARN("Input", "id=" + m_track.id + " local file is not seekable");
+    NAVIDROME_LOG("Input", "id=" + m_track.id + " playing local file " + localFileName(localPath));
     return true;
 }
 

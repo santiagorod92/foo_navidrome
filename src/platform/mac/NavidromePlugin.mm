@@ -49,6 +49,18 @@ public:
 
 FB2K_SERVICE_FACTORY(preferences_page_navidrome_audiomuse);
 
+class preferences_page_navidrome_local : public preferences_page {
+public:
+    service_ptr instantiate() override {
+        return fb2k::wrapNSObject([NavidromeLocalPrefsController new]);
+    }
+    const char *get_name() override { return navidrome::tr("Local Playback"); }
+    GUID get_guid() override { return navidrome::guids::localPrefsPage; }
+    GUID get_parent_guid() override { return navidrome::guids::prefsPage; }
+};
+
+FB2K_SERVICE_FACTORY(preferences_page_navidrome_local);
+
 class library_viewer_navidrome : public library_viewer {
 public:
     GUID get_preferences_page() override { return navidrome::guids::libraryPrefsPage; }
