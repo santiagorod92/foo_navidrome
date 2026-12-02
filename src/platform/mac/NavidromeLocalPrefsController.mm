@@ -19,7 +19,7 @@
     NSView *root = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 560, 420)];
 
     NSTextField *intro = [NSTextField wrappingLabelWithString:
-        NDTr("Play the files on this PC instead of streaming them. Navidrome still provides the "
+        NDTr("Play the files on this computer instead of streaming them. Navidrome still provides the "
              "metadata, ratings and play counts.")];
     intro.translatesAutoresizingMaskIntoConstraints = NO;
     [root addSubview:intro];
@@ -52,12 +52,12 @@
     _mappingsView = tv;
     [root addSubview:scroll];
 
-    NSTextField *example = [NSTextField labelWithString:NDTr("e.g. /music=D:\\Music")];
+    NSTextField *example = [NSTextField labelWithString:NDTr("e.g. /music=/Volumes/Music")];
     example.translatesAutoresizingMaskIntoConstraints = NO;
     [root addSubview:example];
 
     NSTextField *hint = [NSTextField wrappingLabelWithString:
-        NDTr("Requires Report Real Path on the server and the music files reachable from this PC. "
+        NDTr("Requires Report Real Path on the server and the music files reachable from this computer. "
              "A track whose file exists plays from it; everything else streams. Longest server "
              "prefix wins.")];
     hint.translatesAutoresizingMaskIntoConstraints = NO;

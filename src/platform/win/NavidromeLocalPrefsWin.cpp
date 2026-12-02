@@ -61,7 +61,7 @@ private:
             return h;
         };
         m_intro = make(L"STATIC",
-            trw("Play the files on this PC instead of streaming them. Navidrome still provides the "
+            trw("Play the files on this computer instead of streaming them. Navidrome still provides the "
                 "metadata, ratings and play counts.").c_str(), SS_LEFT | SS_NOPREFIX);
         m_enable = make(L"BUTTON", trw("Play from local files when available").c_str(),
                         BS_AUTOCHECKBOX | WS_TABSTOP, IDC_LP_ENABLE);
@@ -72,7 +72,7 @@ private:
                      ES_WANTRETURN | ES_LEFT, IDC_LP_MAP);
         m_example = make(L"STATIC", trw("e.g. /music=D:\\Music").c_str(), SS_LEFT | SS_NOPREFIX);
         m_hint = make(L"STATIC",
-            trw("Requires Report Real Path on the server and the music files reachable from this PC. "
+            trw("Requires Report Real Path on the server and the music files reachable from this computer. "
                 "A track whose file exists plays from it; everything else streams. Longest server "
                 "prefix wins.").c_str(), SS_LEFT | SS_NOPREFIX);
         load();
