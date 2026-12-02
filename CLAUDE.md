@@ -185,6 +185,14 @@ anything repo-specific stays in the repo's own sections.
   `--arch x86,x86_64,aarch64`), static `/MT` CRT, x64 + x86. Release builds also include ARM64EC:
   foo_ui_panels and foo_js_panel build it with clang-cl, foo_navidrome with MSBuild in CI. macOS ships as a
   universal bundle, and the x86_64 slice must stay (the VM guest is Intel).
+- **macOS CI runner:** the release-path mac jobs (foo_js_panel/foo_ui_panels `build-mac` on push +
+  `release-mac`, foo_navidrome's `build-mac`) run on the owner's MacBook, labels `[self-hosted, macOS,
+  ARM64, mac-local]`: hosted macOS arm64 runners often went unassigned for 15 min and got cancelled.
+  PRs stay on `macos-latest`, and fork PR workflows need approval for every external contributor, since
+  a PR runs its own workflow and could target the Mac. foo_navidrome's `scripts/mac-runner.sh
+  install|status|remove` sets it up: a hidden `ghrunner` user (no admin, so no `sudo` in a job; Xcode via
+  `DEVELOPER_DIR`), one runner per repo as a LaunchDaemon. Jobs wipe the persistent workspace first. A
+  job waits while the Mac is off or asleep.
 - **Version:** `scripts/version.sh` is the same resolver in every repo: env override
   (`PUI_VERSION` / `NAVIDROME_VERSION` / `JSP_VERSION`) → `git describe` against `v*` → `version.txt`
   (`export-subst`). No version is kept by hand. CI checks out with `fetch-depth: 0`. Run
@@ -642,7 +650,7 @@ One resolver: `scripts/version.sh` → `version_generated.h` (gitignored) → `D
 
 - **PCH needs `#include <string>`/`<string_view>` in `stdafx.h` before `<helpers/foobar2000+atl.h>`** — `pfc/string-interface.h` relies on transitive includes that Xcode 15.4/macOS14 SDK (GH Actions `macos-14` runner) doesn't provide, unlike newer toolchains. Don't try to fix this in pfc upstream (not our fork).
 
-- **Never pipe `xcodebuild` output through `tail` in CI** — scrolls the actual `error:` lines off. `mac-ci-build.sh` redirects full log to `/tmp/xcodebuild.log`, prints a filtered summary, and on failure re-prints `grep -B3 error:` at the very end (GH Actions reads failed-job output bottom-up). `release.yml` also uploads the full log as an artifact on failure.
+- **Never pipe `xcodebuild` output through `tail` in CI** — scrolls the actual `error:` lines off. `mac-ci-build.sh` redirects full log to `$RUNNER_TEMP/xcodebuild.log` (`$TMPDIR` locally: `/tmp` is shared with the runner user), prints a filtered summary, and on failure re-prints `grep -B3 error:` at the very end (GH Actions reads failed-job output bottom-up). `release.yml` also uploads the full log as an artifact on failure.
 
 - **`foo_navidrome.xcodeproj`'s link against `pfc` is a hand-typed filename, not a real cross-project target reference — it breaks silently whenever upstream renames the target.** `foo_navidrome`'s `PBXFileReference` for pfc is a plain `path = "libpfc.a"; sourceTree = BUILT_PRODUCTS_DIR;` entry (no `PBXReferenceProxy`/`PBXContainerItemProxy` into `pfc.xcodeproj`), and the target itself has an empty `dependencies = ()` — there is no formal Xcode dependency on pfc at all. It has only ever worked because Xcode's implicit-dependency resolution matches library names against product filenames of every target in the workspace. On 2026-09-22 this broke two ways at once, diagnosed from a real CI log (`gh run view --log-failed`), not guesswork:
   1. **No shared scheme was ever checked in** (`foo_navidrome.xcodeproj/xcshareddata/xcschemes/` didn't exist), so every headless `xcodebuild -workspace … -scheme foo_navidrome` in CI auto-generated a throwaway scheme — and at some point (likely a GH Actions `macos-14`/Xcode toolchain image update) that stopped reliably including `pfc` in the implicit-dependency build graph: zero `Libtool`/compile lines for it anywhere in the failing log. **Fix:** a committed shared `.xcscheme` with explicit `BuildActionEntries` for all 6 workspace targets (`foo_navidrome`, `pfc`, `foobar2000_SDK`, `foobar2000_SDK_helpers`, `shared`, `foobar2000_component_client`) plus `buildImplicitDependencies="YES"` — stop depending on autocreation. If a 7th shared-project dependency is ever added to the workspace, add its `BuildActionEntry` here too.

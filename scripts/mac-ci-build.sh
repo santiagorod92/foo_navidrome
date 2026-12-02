@@ -23,7 +23,7 @@ if [ -n "${GITHUB_OUTPUT:-}" ]; then
 fi
 
 echo "mac-ci-build: xcodebuild Release ..."
-LOG=/tmp/xcodebuild.log
+LOG="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/xcodebuild.log"
 set +e
 EXTRA=()
 if [ -n "${MAC_EXTRA_CFLAGS:-}" ]; then
