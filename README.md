@@ -301,6 +301,12 @@ DSF input like any other local file, so whether they play as native DSD depends
 on foobar2000's output settings, not on this component. The setting is off by
 default.
 
+Local playback still needs the server: the real path of each track comes from
+Navidrome, so with the server unreachable tracks don't play from disk either.
+On macOS a mapping looks like `/music=/Volumes/Music`. If the log says the server
+sent no real path, **Report Real Path** is still off for the `foo_navidrome`
+player.
+
 ### Usage
 
 Three ways to open the browser:
