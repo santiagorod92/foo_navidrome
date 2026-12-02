@@ -8,6 +8,7 @@
 @implementation NavidromeLocalPrefsController {
     NSButton   *_enableBox;
     NSTextView *_mappingsView;
+    size_t      _loggedMappings;
 }
 
 - (instancetype)init {
@@ -105,6 +106,7 @@
     [super viewDidLoad];
     _enableBox.state = navidrome::cfg_local_playback.get() ? NSControlStateValueOn : NSControlStateValueOff;
     _mappingsView.string = [NSString stringWithUTF8String:navidrome::cfg_local_paths.get().c_str()] ?: @"";
+    _loggedMappings = navidrome::parsePathMappings(navidrome::cfg_local_paths.get().c_str()).size();
 }
 
 - (void)enableChanged:(id)sender {
@@ -115,8 +117,10 @@
 - (void)mappingsChanged:(NSNotification *)note {
     const std::string mappings = [_mappingsView.string UTF8String] ?: "";
     navidrome::cfg_local_paths.set(mappings.c_str());
-    NAVIDROME_LOG("UI", std::string("local playback mappings: ")
-                  + std::to_string(navidrome::parsePathMappings(mappings).size()));
+    const size_t count = navidrome::parsePathMappings(mappings).size();
+    if (count == _loggedMappings) return;
+    _loggedMappings = count;
+    NAVIDROME_LOG("UI", "local playback mappings: " + std::to_string(count));
 }
 
 - (void)dealloc {
