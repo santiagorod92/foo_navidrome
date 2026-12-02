@@ -536,6 +536,8 @@ One resolver: `scripts/version.sh` → `version_generated.h` (gitignored) → `D
 
 - GUIDs live in `NavidromeGuids.h` (`navidrome::guids::*`). Regenerate when forking.
 
+- **Local playback maps the server's real path to a file on this machine** (2026-12). `LocalPaths.h` (SDK-free, `tests/LocalPathsTests.cpp`) parses `server path=local path` lines (`#` comments, LF/CRLF/CR, longest prefix first, a trailing separator stripped, ASCII case-insensitive only on Windows). `TrackDecoder::openLocal()` tries cache → local file → stream, so an offline copy wins over a mapped file; no mapping or no readable file falls back to streaming and logs it (one WARN per track for a real path with no mapping, one NOTE when the server sends no real path at all). `g_serverPaths` (mutex, cleared when the server URL changes) keeps the `getSong` round-trip off the playback path. Prefetch is skipped while local playback is on. The **Local Playback** settings page (`0x0b,0x01`–`0x0b,0x03`) holds the switch and the mapping text.
+
 ## Gotchas
 
 - **JSON responses are a real DOM (`navidrome::json`, `SubsonicTypes.h`) — walk the full path**, e.g. `root["searchResult3"]["album"].items()`. No substring key scanning (the old Windows scanner matched a key anywhere in the body, giving false hits through nesting levels). `.items()` unwraps Subsonic's single-element-array-collapsed-to-object. `checkResponse` returns Null on failure (`.isNull()`). Parser rejects trailing content after the top-level value.

@@ -51,6 +51,7 @@ inside foobar2000, no Python or command line.
 - **Play queue sync** — **File › Save Play Queue to Navidrome** stores the playing (or active) playlist, the current track and its position on the server; **File › Restore Play Queue from Navidrome** loads the queue saved there by any Subsonic client (Symfonium, Feishin, Tempo, …) into a *Navidrome Play Queue* playlist and resumes where it left off. See [Play queue sync](#play-queue-sync)
 - **Download Original Files…** from the right-click menu — saves the selected tracks to a folder, always in their stored format regardless of the streaming setting
 - **Offline playback** — **Make Available Offline** (browser right-click menu, or right-click › Navidrome on playlist tracks) keeps a local copy of the original files; those tracks then play, and seek, without the server. Optional **prefetch** downloads the next track while the current one plays, into a size-capped cache. See [Offline playback](#offline-playback)
+- **Local playback** — *Preferences › Tools › Navidrome › Local Playback* plays a track from the same file on a local or SMB path instead of streaming it: metadata, ratings, play counts, scrobbling and cover art still come from Navidrome, the audio comes from disk, and a **Stream as** transcoding setting is bypassed on purpose. Needs **Report Real Path** enabled for this client in Navidrome's *Players* settings plus one `server path=local path` line per library (e.g. `/music=D:\Music`, pointing at the same files); a track whose file is missing falls back to streaming. See [Local playback](#local-playback)
 - **UI in 8 languages** (English, Español, Português, 中文, 日本語, Français, Deutsch, Русский) — follows the system language, or pick one in *Preferences › Tools › Navidrome › Language*. See [Language](#language)
 - Add albums or artists to playlist in one click (loads all songs automatically)
 - Right-click any row for a **Play Now / Add to Playlist** context menu. **Play Now** (button, menu, double-click or Enter) replaces the active playlist with the selection and plays it from the first track; **Add to Playlist** appends without touching playback
@@ -266,6 +267,39 @@ server's saved login. The server you had configured before upgrading shows up
 under its host name. Tracks already in your playlists don't record which server
 they came from: they play from the selected server, so tracks from another
 server play again once you switch back to it.
+
+### Local playback
+
+Tracks are normally streamed from the server. **Preferences › Tools › Navidrome ›
+Local Playback** makes them play from files this PC can reach (a local disk, or
+an SMB share mounted as a drive letter), while tags, ratings, play counts,
+scrobbling, cover art and lyrics still come from Navidrome. Local playback reads
+the stored file, so a **Stream as** transcoding setting is bypassed on purpose.
+
+1. In Navidrome's web UI open *Settings › Players*, find the player named
+   `foo_navidrome` and turn on **Report Real Path** (or set
+   `ND_SUBSONIC_DEFAULTREPORTREALPATH=true`, so new players start with it on).
+2. In foobar2000 open *Preferences › Tools › Navidrome › Local Playback* and tick
+   **Play from local files when available**.
+3. Add one line per library: the server path Navidrome reports, then `=`, then
+   the matching folder as this PC sees it. For example:
+
+```
+/music=D:\Music
+```
+
+Lines starting with `#` are ignored, blank lines are skipped, and LF or CRLF line
+endings both work. A trailing separator on either side is optional. The server
+path must end at a directory boundary, and the longest matching prefix wins, so
+`/music2` is used before `/music` and `/musicvideo` does not match `/music`.
+
+The mapping must point at the same files, not just at a path that happens to
+exist: a mapped file that is a different recording plays the wrong track. Tracks
+whose mapped file exists play from disk; tracks with no mapping or no file keep
+streaming, and every fallback is logged. DSD files are handed to foobar2000's
+DSF input like any other local file, so whether they play as native DSD depends
+on foobar2000's output settings, not on this component. The setting is off by
+default.
 
 ### Usage
 
