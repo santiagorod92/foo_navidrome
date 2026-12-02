@@ -30,6 +30,7 @@ private:
     bool clipChunk(audio_chunk& chunk);
     void applyOutgoingMix();
     bool openCached(abort_callback& abort);
+    bool openLocal(abort_callback& abort);
     void captureStreamInfo(abort_callback& abort);
 
     TrackURI                     m_track;

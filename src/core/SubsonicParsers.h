@@ -108,6 +108,7 @@ inline Song parseSong(const json::Value& s) {
     so.albumId    = jId(s, "albumId");
     so.coverArtId = jId(s, "coverArt");
     so.suffix     = jStr(s, "suffix");
+    so.path       = jStr(s, "path");
     so.track      = jInt(s, "track");
     so.year       = jInt(s, "year");
     so.duration   = jDouble(s, "duration");

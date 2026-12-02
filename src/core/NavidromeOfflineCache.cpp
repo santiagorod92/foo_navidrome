@@ -179,6 +179,10 @@ public:
     void on_playback_new_track(metadb_handle_ptr playing) override {
         purgeDeferredRemovals("on track change");
         if (!navidrome::prefetchEnabled() || !navidrome::libraryCore().isConfigured()) return;
+        if (navidrome::cfg_local_playback.get()) {
+            NAVIDROME_LOG("Offline", "prefetch: local playback is on, skipping");
+            return;
+        }
         metadb_handle_ptr next;
         std::string why;
         if (!predictNextTrack(playing, next, why)) { NAVIDROME_LOG("Offline", "prefetch: nothing to do, " + why); return; }

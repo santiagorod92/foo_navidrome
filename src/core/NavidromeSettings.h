@@ -21,6 +21,8 @@ extern cfg_string cfg_ui_language;
 extern cfg_string cfg_lastfm_api_key;
 extern cfg_string cfg_server_profiles;
 extern cfg_string cfg_active_server_profile;
+extern cfg_var_modern::cfg_bool cfg_local_playback;
+extern cfg_string cfg_local_paths;
 
 ServerProfileState currentServerProfiles();
 bool selectServerProfile(const std::string& name);
