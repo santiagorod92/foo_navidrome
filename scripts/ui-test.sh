@@ -26,7 +26,7 @@ Scenarios (one implementation each, run on any platform that supports it)
                         assert the Navidrome Browser panel loads (one-time setup: Columns UI
                         installed, the panel added to its layout via Live layout editing)
   prefs [PAGE]          wine, win11: Preferences on one of our pages, screenshot
-                        (main | audiomuse | libraries | sections | radio | media | components)
+                        (main | audiomuse | libraries | sections | radio | media | local | components)
   i18n [LANG] [ARTIFACT]  run in another language for once (LANG = es, pt, zh, ja, fr, de, ru;
                         default es; restored after): assert the session banner says ui=LANG,
                         open the browser through its translated menu command and window title,
@@ -109,8 +109,9 @@ pages() {
     main) echo "${GUID_PREFIX}0105" ;; audiomuse) echo "${GUID_PREFIX}0405" ;;
     libraries) echo "${GUID_PREFIX}0112" ;; sections) echo "${GUID_PREFIX}0117" ;;
     radio) echo "${GUID_PREFIX}010F" ;; media) echo "${GUID_PREFIX}0109" ;;
+    local) echo "${GUID_PREFIX}0B03" ;;
     components) echo '0E966267-7DFB-433B-A07C-3F8CDD31A258' ;;
-    *) fail "unknown page '$1' (main | audiomuse | libraries | sections | radio | media | components)" ;;
+    *) fail "unknown page '$1' (main | audiomuse | libraries | sections | radio | media | local | components)" ;;
   esac
 }
 
