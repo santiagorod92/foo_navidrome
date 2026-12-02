@@ -72,14 +72,15 @@ TEST_CASE(testSubsonicParsers) {
         "{\"id\":\"t1\",\"title\":\"Song\",\"artist\":\"A\",\"artistId\":42,"
         "\"album\":\"Alb\",\"albumId\":\"al1\",\"coverArt\":\"c1\",\"suffix\":\"flac\","
         "\"track\":3,\"year\":2001,\"duration\":123.5,\"starred\":\"2020-01-01T00:00:00Z\","
-        "\"userRating\":4}"));
+        "\"userRating\":4,\"path\":\"/music/A/Alb/03 - Song.flac\"}"));
     check(s1.id == "t1" && s1.title == "Song" && s1.artist == "A", "parseSong basic fields");
+    check(s1.path == "/music/A/Alb/03 - Song.flac", "parseSong keeps the server's path for local playback");
     check(s1.artistId == "42", "parseSong coerces a numeric artistId to string");
     check(s1.track == 3 && s1.year == 2001 && s1.duration == 123.5, "parseSong numerics");
     check(s1.starred && s1.rating == 4, "parseSong: starred by key presence, rating from userRating");
 
     navidrome::Song s2 = navidrome::parseSong(parse("{\"id\":\"t2\"}"));
-    check(s2.title == "Unknown Title" && !s2.starred && s2.rating == 0 && s2.duration == 0.0,
+    check(s2.title == "Unknown Title" && !s2.starred && s2.rating == 0 && s2.duration == 0.0 && s2.path.empty(),
         "parseSong defaults when fields are absent");
 
     navidrome::Album al = navidrome::parseAlbum(parse(

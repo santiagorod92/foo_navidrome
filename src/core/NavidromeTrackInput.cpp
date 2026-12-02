@@ -23,6 +23,9 @@
 #include <SDK/contextmenu.h>
 #include <SDK/album_art_helpers.h>
 #include <SDK/threaded_process.h>
+#include <mutex>
+#include <unordered_map>
+#include <unordered_set>
 #include <SDK/menu.h>
 #include <SDK/popup_message.h>
 #include <SDK/initquit.h>
@@ -102,7 +105,7 @@ std::string serverPathForTrack(const std::string& id) {
         });
         return {};
     }
-    if (song.path.empty()) return {};
+    if (!navidrome::isAbsoluteServerPath(song.path)) return song.path;
     std::lock_guard<std::mutex> lock(g_serverPathMutex);
     g_serverPaths[id] = song.path;
     return song.path;
@@ -123,6 +126,13 @@ std::string localFileName(const std::string& path) {
 
 std::once_flag g_localNoMappings;
 std::once_flag g_localNoPath;
+std::mutex g_unmappedRootsMutex;
+std::unordered_set<std::string> g_unmappedRoots;
+
+bool firstUnmappedRoot(const std::string& root) {
+    std::lock_guard<std::mutex> lock(g_unmappedRootsMutex);
+    return g_unmappedRoots.insert(root).second;
+}
 
 }
 
@@ -192,15 +202,18 @@ bool navidrome::TrackDecoder::openLocal(abort_callback& abort) {
         return false;
     }
     const std::string serverPath = serverPathForTrack(m_track.id);
-    if (serverPath.empty()) {
-        std::call_once(g_localNoPath, [] {
-            NAVIDROME_NOTE("Input", "local playback: server returned no real path (enable Report Real Path); streaming");
+    if (!isAbsoluteServerPath(serverPath)) {
+        std::call_once(g_localNoPath, [&serverPath] {
+            NAVIDROME_WARN("Input", "local playback: the server sent no real path (\"" + serverPath
+                           + "\"); turn on Report Real Path for this player in Navidrome. Streaming");
         });
         return false;
     }
     const std::string localPath = mapMediaPath(serverPath, mappings, usesWindowsPaths());
     if (localPath.empty()) {
-        NAVIDROME_WARN("Input", "id=" + m_track.id + " server path matches no local mapping: " + serverPath);
+        if (firstUnmappedRoot(serverPathRoot(serverPath)))
+            NAVIDROME_WARN("Input", "local playback: no mapping for server paths under "
+                           + serverPathRoot(serverPath) + " (e.g. " + serverPath + "); streaming them");
         return false;
     }
     try {

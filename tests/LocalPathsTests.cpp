@@ -80,3 +80,17 @@ TEST_CASE(testLocalPathMappingEdges) {
               "/Volumes/M\u00fasica/\u97f3\u4e50/\u58f0\u97f3.aac",
           "non-ASCII server and local paths pass through byte for byte");
 }
+
+TEST_CASE(testLocalPathRealPathDetection) {
+    check(navidrome::isAbsoluteServerPath("/music/Artist/a.flac"), "a POSIX server path is a real path");
+    check(navidrome::isAbsoluteServerPath("C:\\Music\\a.flac") && navidrome::isAbsoluteServerPath("d:/Music/a.flac"),
+          "a Windows drive path is a real path");
+    check(navidrome::isAbsoluteServerPath("\\\\nas\\share\\a.flac"), "a UNC server path is a real path");
+    check(!navidrome::isAbsoluteServerPath("Nickelback/The Long Road/02 - Do This Anymore.flac"),
+          "Navidrome's fake relative path without Report Real Path is not a real path");
+    check(!navidrome::isAbsoluteServerPath(""), "an empty path is not a real path");
+
+    check(navidrome::serverPathRoot("/music/Artist/a.flac") == "/music", "the root of a POSIX path is its first folder");
+    check(navidrome::serverPathRoot("/music2") == "/music2", "a path with one folder is its own root");
+    check(navidrome::serverPathRoot("C:\\Music\\a.flac") == "C:\\Music", "the root of a drive path keeps the drive");
+}

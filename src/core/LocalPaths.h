@@ -31,6 +31,19 @@ inline std::string stripTrailingPathSeparators(std::string s) {
     return s;
 }
 
+inline bool isAbsoluteServerPath(const std::string& path) {
+    if (!path.empty() && isPathSeparator(path[0])) return true;
+    const char d = asciiLower(path.empty() ? '\0' : path[0]);
+    return path.size() >= 2 && path[1] == ':' && d >= 'a' && d <= 'z';
+}
+
+inline std::string serverPathRoot(const std::string& path) {
+    std::size_t i = (path.size() >= 2 && path[1] == ':') ? 2 : 0;
+    while (i < path.size() && isPathSeparator(path[i])) ++i;
+    while (i < path.size() && !isPathSeparator(path[i])) ++i;
+    return path.substr(0, i);
+}
+
 inline bool pathPrefixMatches(const std::string& path, const std::string& prefix, bool windows) {
     if (path.size() < prefix.size()) return false;
     for (std::size_t i = 0; i < prefix.size(); ++i) {
