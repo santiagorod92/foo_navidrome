@@ -94,3 +94,15 @@ TEST_CASE(testLocalPathRealPathDetection) {
     check(navidrome::serverPathRoot("/music2") == "/music2", "a path with one folder is its own root");
     check(navidrome::serverPathRoot("C:\\Music\\a.flac") == "C:\\Music", "the root of a drive path keeps the drive");
 }
+
+TEST_CASE(testLocalPathRejectsParentSegments) {
+    const auto mappings = navidrome::parsePathMappings("/music=D:\\Music");
+    check(navidrome::mapMediaPath("/music/../../Windows/win.ini", mappings, true).empty(),
+          "a '..' segment never maps outside the local folder");
+    check(navidrome::mapMediaPath("/music/A\\..\\..\\x.flac", mappings, true).empty(),
+          "a '..' segment between backslashes is rejected too");
+    check(navidrome::mapMediaPath("/music/A..B/..x.flac", mappings, true) == "D:\\Music\\A..B\\..x.flac",
+          "dots inside a name are not a parent segment");
+    check(navidrome::hasParentSegment("..") && !navidrome::hasParentSegment("/music/."),
+          "only a whole '..' segment counts");
+}

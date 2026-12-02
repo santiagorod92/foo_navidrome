@@ -209,6 +209,10 @@ bool navidrome::TrackDecoder::openLocal(abort_callback& abort) {
         });
         return false;
     }
+    if (hasParentSegment(serverPath)) {
+        NAVIDROME_WARN("Input", "id=" + m_track.id + " server path has a '..' segment, streaming instead");
+        return false;
+    }
     const std::string localPath = mapMediaPath(serverPath, mappings, usesWindowsPaths());
     if (localPath.empty()) {
         if (firstUnmappedRoot(serverPathRoot(serverPath)))

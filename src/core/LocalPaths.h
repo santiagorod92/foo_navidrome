@@ -37,6 +37,17 @@ inline bool isAbsoluteServerPath(const std::string& path) {
     return path.size() >= 2 && path[1] == ':' && d >= 'a' && d <= 'z';
 }
 
+inline bool hasParentSegment(const std::string& path) {
+    std::size_t start = 0;
+    while (start <= path.size()) {
+        std::size_t end = start;
+        while (end < path.size() && !isPathSeparator(path[end])) ++end;
+        if (end - start == 2 && path[start] == '.' && path[start + 1] == '.') return true;
+        start = end + 1;
+    }
+    return false;
+}
+
 inline std::string serverPathRoot(const std::string& path) {
     std::size_t i = (path.size() >= 2 && path[1] == ':') ? 2 : 0;
     while (i < path.size() && isPathSeparator(path[i])) ++i;
@@ -89,6 +100,7 @@ inline std::string mapMediaPath(const std::string& serverPath,
             continue;
         std::string rest = serverPath.substr(m.from.size());
         while (!rest.empty() && isPathSeparator(rest.front())) rest.erase(rest.begin());
+        if (hasParentSegment(rest)) return {};
         std::string local = m.to;
         if (windows) {
             for (char& c : local) if (c == '/') c = '\\';
