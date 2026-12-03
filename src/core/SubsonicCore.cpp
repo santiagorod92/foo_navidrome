@@ -588,19 +588,28 @@ Lyrics SubsonicCore::getLyrics(const std::string& songId, const std::string& art
         byIdSupported = m_lyricsByIdUnsupportedOn != server;
     }
     ServerInfo caps;
-    if (byIdSupported && !songId.empty() && capabilities(caps) && caps.lacksExtension("songLyrics")) {
-        byIdSupported = false;
-        NAVIDROME_LOG("Lyrics", "server lacks songLyrics — using getLyrics.view (artist/title)");
+    bool enhanced = false;
+    if (byIdSupported && !songId.empty() && capabilities(caps)) {
+        if (caps.lacksExtension("songLyrics")) {
+            byIdSupported = false;
+            NAVIDROME_LOG("Lyrics", "server lacks songLyrics — using getLyrics.view (artist/title)");
+        } else if (caps.hasExtensionVersion("songLyrics", 2)) {
+            enhanced = true;
+        }
     }
     if (!songId.empty() && byIdSupported) {
         std::string err;
-        std::string body = httpGet(buildURL("getLyricsBySongId.view", "id=" + enc(songId)), err);
+        std::string query = "id=" + enc(songId);
+        if (enhanced) query += "&enhanced=true";
+        std::string body = httpGet(buildURL("getLyricsBySongId.view", query), err);
         if (!body.empty()) {
             auto root = checkResponse(body, outError);
             if (root.isNull()) return {};
             auto all = parseLyricsList(root);
             NAVIDROME_LOG("Lyrics", "song " + songId + ": " + std::to_string(all.size()) +
-                          " lyric set(s)" + (all.empty() ? "" : all[0].synced ? ", synced" : ", plain"));
+                          " lyric set(s)" + (all.empty() ? "" : all[0].synced
+                              ? (all[0].lrcText.empty() ? ", synced" : ", synced (word timing)")
+                              : ", plain"));
             return all.empty() ? Lyrics{} : std::move(all[0]);
         }
         if (m_lastError.http != 404) { outError = err; return {}; }

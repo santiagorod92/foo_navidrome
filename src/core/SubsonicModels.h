@@ -139,7 +139,10 @@ struct LyricLine {
 struct Lyrics {
     bool                   synced = false;
     std::string            lang;
+    std::string            lrcText;
     std::vector<LyricLine> lines;
+    std::vector<LyricLine> translation;
+    long long              endMs = -1;
 
     bool empty() const { return lines.empty(); }
 };
@@ -201,6 +204,14 @@ struct ServerInfo {
     }
     bool lacksExtension(const std::string& name) const {
         return extensionsKnown && !hasExtension(name);
+    }
+    bool hasExtensionVersion(const std::string& name, int version) const {
+        for (const auto& e : extensions) {
+            if (e.name != name) continue;
+            for (int v : e.versions) if (v == version) return true;
+            return false;
+        }
+        return false;
     }
 };
 

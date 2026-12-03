@@ -274,4 +274,127 @@ TEST_CASE(testLyricsScrollToCenter) {
     check(navidrome::lyricsScrollToCenter(1990, 20, 200, 2000) == 1800, "never scrolls past the bottom");
     check(navidrome::lyricsScrollToCenter(50, 20, 200, 150) == 0, "content shorter than the view stays at 0");
 }
+
+TEST_CASE(testLyricsCueLines) {
+    const auto inner = parseJson(R"({"lyricsList":{"structuredLyrics":[{"synced":true,"offset":500,"line":[{"start":1000,"value":"Hello world"}],"cueLine":[{"start":1000,"value":"Hello world","cue":[{"start":1000,"value":"Hello"},{"start":1400,"value":"world"}]}]}]}})");
+    const auto sets = navidrome::parseLyricsList(inner);
+    check(sets.size() == 1 && sets[0].synced, "one synced set");
+    check(sets[0].lines[0].startMs == 500, "the line start has the offset subtracted");
+    check(sets[0].lrcText == "[00:00.50]<00:00.50>Hello <00:00.90>world",
+          "cue lines become word-level LRC in the line's clock");
+    check(navidrome::formatLyricsLRC(sets[0]) == sets[0].lrcText, "formatLyricsLRC prefers the word-level text");
+
+    const auto valueOnly = navidrome::parseLyricsList(parseJson(
+        R"({"lyricsList":{"structuredLyrics":[{"synced":true,"line":[{"start":0,"value":"a"}],"cueLine":[{"start":0,"value":"a"}]}]}})"));
+    check(valueOnly.size() == 1 && valueOnly[0].lrcText == "[00:00.00]a",
+          "a cue line without word cues keeps its value");
+
+    const auto clamped = navidrome::parseLyricsList(parseJson(
+        R"({"lyricsList":{"structuredLyrics":[{"synced":true,"offset":500,"line":[{"start":100,"value":"a"}],"cueLine":[{"start":100,"value":"a","cue":[{"start":100,"value":"a"}]}]}]}})"));
+    check(clamped.size() == 1 && clamped[0].lrcText == "[00:00.00]<00:00.00>a", "an early start never goes negative");
+}
+
+TEST_CASE(testLyricsTranslationInterleaved) {
+    const auto sets = navidrome::parseLyricsList(parseJson(
+        R"({"lyricsList":{"structuredLyrics":[
+            {"kind":"main","synced":true,"line":[{"start":1000,"value":"one"},{"start":2000,"value":"two"},{"start":3000,"value":"three"}]},
+            {"kind":"translation","synced":true,"lang":"zh-hans","line":[{"start":1000,"value":"一"},{"start":2000,"value":"二"},{"start":3000,"value":"三"}]}]}})"));
+    check(sets.size() == 1, "the translation set folds into the main one");
+    check(sets.size() == 1 && sets[0].translation.size() == 3, "the translation lines are kept");
+    check(navidrome::formatLyricsLRC(sets[0]) ==
+          "[00:01.00]one\n[00:02.00]\xE4\xB8\x80\n"
+          "[00:02.00]two\n[00:03.00]\xE4\xBA\x8C\n"
+          "[00:03.00]three\n[00:03.00]\xE4\xB8\x89",
+          "each translation sits under its line, on the next line's timestamp");
+}
+
+TEST_CASE(testLyricsTranslationLastLine) {
+    const auto withEnd = navidrome::parseLyricsList(parseJson(
+        R"({"lyricsList":{"structuredLyrics":[
+            {"kind":"main","synced":true,
+             "line":[{"start":1000,"value":"one"},{"start":2000,"value":"two"}],
+             "cueLine":[{"start":1000,"value":"one","end":1500},
+                       {"start":2000,"value":"two","end":2500}]},
+            {"kind":"translation","synced":true,"line":[{"start":1000,"value":"yi"},{"start":2000,"value":"er"}]}]}})"));
+    check(withEnd.size() == 1 && withEnd[0].endMs == 2500, "the server's line end is parsed");
+    check(navidrome::formatLyricsLRC(withEnd[0]) ==
+          "[00:01.00]one\n[00:02.00]yi\n[00:02.00]two\n[00:02.50]er",
+          "the final line has no next timestamp, so its translation uses the line end the server reports");
+
+    const auto withoutEnd = navidrome::parseLyricsList(parseJson(
+        R"({"lyricsList":{"structuredLyrics":[
+            {"kind":"main","synced":true,"line":[{"start":1000,"value":"one"},{"start":2000,"value":"two"}]},
+            {"kind":"translation","synced":true,"line":[{"start":1000,"value":"yi"},{"start":2000,"value":"er"}]}]}})"));
+    check(navidrome::formatLyricsLRC(withoutEnd[0]) ==
+          "[00:01.00]one\n[00:02.00]yi\n[00:02.00]two\n[00:02.00]er",
+          "without a line end the final translation keeps the line's timestamp and follows the original");
+    check(navidrome::formatLyricsLRC(withoutEnd[0], 4000) ==
+          "[00:01.00]one\n[00:02.00]yi\n[00:02.00]two\n[00:05.00]er",
+          "a known track end carries the final translation past the end of the song");
+}
+
+TEST_CASE(testLyricsTranslationWordTiming) {
+    const auto sets = navidrome::parseLyricsList(parseJson(
+        R"({"lyricsList":{"structuredLyrics":[
+            {"kind":"main","synced":true,"line":[{"start":1234,"value":"ab"},{"start":5000,"value":"cd"}],
+             "cueLine":[{"start":1234,"value":"ab","cue":[{"start":1234,"value":"a"},{"start":1500,"value":"b"}]},
+                        {"start":5000,"value":"cd","cue":[{"start":5000,"value":"c"},{"start":5200,"value":"d"}]}]},
+            {"kind":"translation","synced":true,"line":[{"start":1234,"value":"jia"},{"start":5000,"value":"yi"}]}]}})"));
+    check(navidrome::formatLyricsLRC(sets[0]) ==
+          "[00:01.23]<00:01.23>a <00:01.50>b\n[00:05.00]jia\n"
+          "[00:05.00]<00:05.00>c <00:05.20>d\n[00:05.00]yi",
+          "word stamps survive and a centisecond-truncated line still finds its translation");
+}
+
+TEST_CASE(testLyricsTranslationFallbacks) {
+    const auto onlyTranslation = navidrome::parseLyricsList(parseJson(
+        R"({"lyricsList":{"structuredLyrics":[{"kind":"translation","synced":true,"line":[{"start":0,"value":"x"}]}]}})"));
+    check(onlyTranslation.size() == 1 && onlyTranslation[0].lines.size() == 1,
+          "a translation-only answer is shown instead of nothing");
+    check(onlyTranslation[0].translation.empty() && navidrome::formatLyricsLRC(onlyTranslation[0]) == "[00:00.00]x",
+          "and it is not folded into itself");
+
+    const auto karaoke = navidrome::parseLyricsList(parseJson(
+        R"({"lyricsList":{"structuredLyrics":[{"kind":"karaoke","synced":true,"line":[{"start":0,"value":"k"}]}]}})"));
+    check(karaoke.size() == 1 && karaoke[0].lines[0].text == "k", "a custom kind is used when it is all there is");
+
+    navidrome::Lyrics l;
+    l.synced = true;
+    l.lines = { { 1000, "one" }, { 2000, "two" } };
+    l.translation = { { 1500, "unmatched" } };
+    check(navidrome::formatLyricsLRC(l) == "[00:01.00]one\n[00:02.00]two",
+          "a translation with no matching line is dropped, not put anywhere");
+}
+
+TEST_CASE(testLyricsMetaText) {
+    using navidrome::formatLyricsLRC;
+    using navidrome::lyricsTextHasTimestamps;
+
+    navidrome::Lyrics synced;
+    synced.synced = true;
+    synced.lines.push_back({ 62340, "Hello" });
+    synced.lines.push_back({ 0, "<00:00.00>Wo<00:00.50>rld" });
+    check(formatLyricsLRC(synced) == "[01:02.34]Hello\n[00:00.00]<00:00.00>Wo<00:00.50>rld",
+          "LRC is rebuilt with timestamps and word stamps kept");
+    check(lyricsTextHasTimestamps(formatLyricsLRC(synced)), "rebuilt LRC is detected as synced");
+
+    navidrome::Lyrics plain;
+    plain.lines.push_back({ -1, "Line one" });
+    plain.lines.push_back({ -1, "Line two" });
+    check(formatLyricsLRC(plain) == "Line one\nLine two", "unsynced text carries no timestamps");
+    check(!lyricsTextHasTimestamps(formatLyricsLRC(plain)), "unsynced text is detected as unsynced");
+}
+
+TEST_CASE(testServerInfoExtensionVersion) {
+    navidrome::ServerInfo caps;
+    caps.openSubsonic = true;
+    caps.extensionsKnown = true;
+    caps.extensions.push_back({ "songLyrics", { 1 } });
+    check(!caps.hasExtensionVersion("songLyrics", 2), "v1 only: no word timings");
+    check(caps.hasExtensionVersion("songLyrics", 1), "v1 advertised");
+    caps.extensions.clear();
+    caps.extensions.push_back({ "songLyrics", { 1, 2 } });
+    check(caps.hasExtensionVersion("songLyrics", 2), "v2 advertised");
+    check(!caps.hasExtensionVersion("missing", 1), "unknown extension: false");
+}
 }

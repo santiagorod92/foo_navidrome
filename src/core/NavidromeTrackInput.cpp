@@ -33,6 +33,8 @@
 #include <helpers/advconfig_impl.h>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <memory>
 #include <unordered_map>
 #include <unordered_set>
 #include <cstring>
@@ -416,4 +418,78 @@ void navidrome::seekWhenReady(double positionSeconds) {
             });
         }
     }).detach();
+}
+
+namespace {
+
+constexpr int         kLyricsWaitMs    = 1000;
+constexpr std::size_t kLyricsMetaLimit = 256 * 1024;
+
+struct LyricsJob {
+    std::mutex              mutex;
+    std::condition_variable cv;
+    bool                    done = false;
+    std::string             text;
+};
+
+std::shared_ptr<LyricsJob> startLyricsJob(const navidrome::TrackURI& track) {
+    auto job = std::make_shared<LyricsJob>();
+    std::thread([track, job] {
+        std::string text;
+        navidrome::dbg::runGuarded("Lyrics", "lyrics fetch", [&] {
+            std::string error;
+            const navidrome::Lyrics lyrics = navidrome::lyricsForTrackURI(
+                navidrome::libraryClient(), navidrome::buildTrackURI(track), error);
+            if (!error.empty()) {
+                NAVIDROME_WARN("Lyrics", "id=" + track.id + " fetch failed (" + error + ")");
+                return;
+            }
+            text = navidrome::formatLyricsLRC(
+                lyrics, track.duration > 0.0 ? static_cast<long long>(track.duration * 1000.0) : -1);
+            NAVIDROME_LOG("Lyrics", "id=" + track.id + " metadata "
+                          + (text.empty() ? std::string("none") : std::to_string(text.size()) + " bytes"));
+        });
+        std::lock_guard<std::mutex> lock(job->mutex);
+        job->text = std::move(text);
+        job->done = true;
+        job->cv.notify_all();
+    }).detach();
+    return job;
+}
+
+std::string lyricsTextForTrack(const navidrome::TrackURI& track, abort_callback& abort) {
+    navidrome::Lyrics cached;
+    if (navidrome::lyricsCache().get(track.id, cached))
+        return navidrome::formatLyricsLRC(
+            cached, track.duration > 0.0 ? static_cast<long long>(track.duration * 1000.0) : -1);
+    const auto job = startLyricsJob(track);
+    std::unique_lock<std::mutex> lock(job->mutex);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(kLyricsWaitMs);
+    while (!job->done && !abort.is_aborting() && std::chrono::steady_clock::now() < deadline)
+        job->cv.wait_for(lock, std::chrono::milliseconds(50));
+    if (!job->done)
+        NAVIDROME_LOG("Lyrics", "id=" + track.id + " not ready within "
+                      + std::to_string(kLyricsWaitMs) + " ms");
+    return job->text;
+}
+
+}
+
+void navidrome::applyLyricsMeta(const TrackURI& track, file_info& info, bool enabled, abort_callback& abort) {
+    if (!enabled) {
+        info.meta_remove_field("SYNCEDLYRICS");
+        info.meta_remove_field("LYRICS");
+        return;
+    }
+    if (track.id.empty()) return;
+    const std::string text = lyricsTextForTrack(track, abort);
+    if (text.empty()) return;
+    if (text.size() > kLyricsMetaLimit) {
+        NAVIDROME_LOG("Lyrics", "id=" + track.id + " too long for metadata ("
+                      + std::to_string(text.size()) + " bytes)");
+        return;
+    }
+    const bool synced = navidrome::lyricsTextHasTimestamps(text);
+    info.meta_set(synced ? "SYNCEDLYRICS" : "LYRICS", text.c_str());
+    info.meta_remove_field(synced ? "LYRICS" : "SYNCEDLYRICS");
 }

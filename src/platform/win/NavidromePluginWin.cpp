@@ -205,6 +205,7 @@ public:
         SetDlgItemText(IDC_USER, L"");
         SetDlgItemText(IDC_PASS, L"");
         CheckDlgButton(IDC_SCROBBLE, BST_CHECKED);
+        CheckDlgButton(IDC_LYRICS_META, BST_UNCHECKED);
         CheckDlgButton(IDC_VERBOSE, BST_UNCHECKED);
         m_format.SetCurSel(0);
         m_bitrate.SetCurSel(0);
@@ -233,6 +234,7 @@ public:
         COMMAND_HANDLER_EX(IDC_TEST, BN_CLICKED, OnTest)
         COMMAND_HANDLER_EX(IDC_HEADERS, BN_CLICKED, OnHeaders)
         COMMAND_HANDLER_EX(IDC_SCROBBLE, BN_CLICKED, OnChanged)
+        COMMAND_HANDLER_EX(IDC_LYRICS_META, BN_CLICKED, OnChanged)
         COMMAND_HANDLER_EX(IDC_VERBOSE, BN_CLICKED, OnChanged)
         COMMAND_HANDLER_EX(IDC_FORMAT,  CBN_SELCHANGE, OnChanged)
         COMMAND_HANDLER_EX(IDC_BITRATE, CBN_SELCHANGE, OnChanged)
@@ -355,7 +357,7 @@ private:
            IDC_HEADERS=1006, IDC_SCROBBLE=1007, IDC_FORMAT=1008, IDC_BITRATE=1009,
            IDC_RESCAN=1010, IDC_SCAN_STATUS=1011, IDC_DIAG=1012, IDC_LOGDIR=1013,
            IDC_DIAG_STATUS=1014, IDC_LANGUAGE=1015, IDC_PROFILE=1016, IDC_PROFILE_ADD=1017,
-           IDC_PROFILE_REMOVE=1018, IDC_LASTFM_KEY=1019, IDC_VERBOSE=1020 };
+           IDC_PROFILE_REMOVE=1018, IDC_LASTFM_KEY=1019, IDC_VERBOSE=1020, IDC_LYRICS_META=1021 };
 
     static constexpr UINT WM_TEST_RESULT = WM_USER + 200;
     static constexpr UINT WM_SCAN_STATUS = WM_USER + 201;
@@ -405,6 +407,11 @@ private:
         HWND hdr    = make(L"BUTTON", trw("Custom Headers…").c_str(), WS_TABSTOP|BS_PUSHBUTTON, IDC_HEADERS);
         HWND scr    = make(L"BUTTON", trw("Report plays to Navidrome (scrobbling)").c_str(),
                            WS_TABSTOP|BS_AUTOCHECKBOX, IDC_SCROBBLE);
+        HWND lyrMeta = make(L"BUTTON", trw("Add Navidrome lyrics to the track's metadata").c_str(),
+                            WS_TABSTOP|BS_AUTOCHECKBOX, IDC_LYRICS_META);
+        HWND lyrHint = make(L"STATIC",
+                            trw("Any player that reads lyrics from tags can show them. Nothing is written to the audio file.").c_str(),
+                            SS_LEFT|SS_NOPREFIX);
 
         m_format.Create(*this, CWindow::rcDefault, nullptr,
             WS_CHILD|WS_VISIBLE|WS_TABSTOP|WS_VSCROLL|CBS_DROPDOWNLIST, 0, IDC_FORMAT);
@@ -494,7 +501,15 @@ private:
         label(lblPass, y);  place(pass, x, y, fieldW, rowH);  y += step;
         buttonWithStatus(test, status, y);                    y += step;
         place(hdr, x, y, fitWidth(hdr, s, 24, 100), rowH);    y += step;
-        place(scr, x, y, fitWidth(scr, s, 24), rowH);         y += step;
+        place(scr, x, y, fitWidth(scr, s, 24), rowH);         y += rowH + s(4);
+        place(lyrMeta, x, y, fitWidth(lyrMeta, s, 24), rowH); y += rowH + s(4);
+        {
+            CRect pageRect;
+            GetClientRect(&pageRect);
+            const int hintW = (std::max)(s(300), pageRect.Width() - x - pad);
+            place(lyrHint, x, y, hintW, lineH * 2);
+        }
+        y += lineH * 2 + s(8);
         label(lblFmt, y);   place(m_format,  x, y, s(240), s(220));  y += step;
         label(lblRate, y);  place(m_bitrate, x, y, s(240), s(220));  y += step;
         label(lblLang, y);  place(m_language, x, y, s(240), s(220));  y += rowH + s(4);
@@ -597,6 +612,7 @@ private:
         SetDlgItemText(IDC_USER, pfc::stringcvt::string_wide_from_utf8(navidrome::cfg_username.get().c_str()));
         SetDlgItemText(IDC_PASS, pfc::stringcvt::string_wide_from_utf8(navidrome::cfg_password.get().c_str()));
         CheckDlgButton(IDC_SCROBBLE, navidrome::cfg_scrobble.get() ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(IDC_LYRICS_META, navidrome::cfg_lyrics_metadata.get() ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(IDC_VERBOSE, navidrome::verboseLoggingEnabled() ? BST_CHECKED : BST_UNCHECKED);
 
         std::string format = navidrome::cfg_stream_format.get().c_str();
@@ -627,6 +643,7 @@ private:
         navidrome::cfg_username.set(getText(IDC_USER).c_str());
         navidrome::cfg_password.set(getText(IDC_PASS).c_str());
         navidrome::cfg_scrobble.set(IsDlgButtonChecked(IDC_SCROBBLE) == BST_CHECKED);
+        navidrome::cfg_lyrics_metadata.set(IsDlgButtonChecked(IDC_LYRICS_META) == BST_CHECKED);
         navidrome::setVerboseLogging(IsDlgButtonChecked(IDC_VERBOSE) == BST_CHECKED);
         navidrome::cfg_lastfm_api_key.set(navidrome::lastfm::trimSpaces(getText(IDC_LASTFM_KEY)).c_str());
 
