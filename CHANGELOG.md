@@ -1,3 +1,17 @@
+## [1.49.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.48.0...v1.49.0) (2026-12-04)
+
+### Added
+- **Lyrics in the track's metadata** ([#62](https://github.com/santiagorod92/foo_navidrome/pull/62), thanks @chu-shen):
+  *Preferences › Tools › Navidrome › Add Navidrome lyrics to the track's metadata* (off by default)
+  attaches a track's lyrics as `%syncedlyrics%` (time-stamped) or `%lyrics%` (plain) when it starts
+  playing, so lyrics panels and scripts that read those fields show your server's lyrics without
+  ESLyric or a lookup of their own. With a server offering OpenSubsonic `songLyrics` v2, word timings
+  are kept as `<mm:ss.xx>` stamps and a server translation is written under each original line with
+  the same timestamp. In *Default* or *Repeat (playlist)* order the next track's lyrics are fetched
+  while the current one plays; a track started by hand whose lyrics aren't known yet waits up to a
+  second, and an unreachable server stops those waits for a minute. The lyrics stay in the track's
+  info until it's played again with the switch off. Nothing is written to your audio files.
+
 ## [1.48.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.47.0...v1.48.0) (2026-12-02)
 
 ### Added
