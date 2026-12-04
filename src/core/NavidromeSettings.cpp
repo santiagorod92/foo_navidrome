@@ -23,6 +23,7 @@ cfg_string cfg_server_profiles(guids::cfgServerProfiles, "");
 cfg_string cfg_active_server_profile(guids::cfgActiveServerProfile, "");
 cfg_var_modern::cfg_bool cfg_local_playback(guids::cfgLocalPlayback, false);
 cfg_string cfg_local_paths(guids::cfgLocalPaths, "");
+cfg_var_modern::cfg_bool cfg_lyrics_metadata(guids::cfgLyricsMetadata, false);
 
 namespace {
 

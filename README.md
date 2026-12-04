@@ -69,6 +69,7 @@ inside foobar2000, no Python or command line.
 - Appears under **Preferences › Media Library › Library viewers** alongside Album List / Artist View, and can also be docked as a panel in the main window layout: **Navidrome Browser** in the Default UI element picker on Windows (*View › Layout › Enable layout editing mode*, right-click › *Replace UI Element…*) or as a [Columns UI](https://github.com/reupen/columns_ui) panel (*Panels › Navidrome Browser*), `navidrome` in **View › Layout › Edit Layout…** on macOS
 - **Lyrics on Windows** in a native **Navidrome Lyrics** panel (Default UI and Columns UI), or through [ESLyric](https://github.com/ESLyric/release) — see [Lyrics (Windows)](#lyrics-windows)
 - **Lyrics on macOS** in a native **Navidrome Lyrics** layout panel — see [Lyrics (macOS)](#lyrics-macos)
+- **Lyrics in any player that reads tags** — a track can carry `%syncedlyrics%`/`%lyrics%`, so any player that renders lyrics from a track's metadata shows them too — see [Lyrics in any player that reads tags](#lyrics-in-any-player-that-reads-tags)
 - **Works with [JS Panel](https://github.com/santiagorod92/foo_js_panel)**: scripts see your server's tracks next to the Media Library (`fb.GetLibraryItems()`), get an artist's biography and image (`navidrome.GetArtistInfoAsync`) and search the server (`navidrome.SearchAsync`), which JS Panel's Eole conversion uses for its library views and artist photos
 - **Instant Mix** from any playlist track (right-click › Navidrome › Instant Mix) or any song, album or artist in the browser — plays similar songs in a dedicated *Instant Mix* playlist — plus **AudioMuse-AI** Text Search, Instant Playlist, Song Alchemy and Smart Fade — see [Instant Mix and AudioMuse-AI](#instant-mix-and-audiomuse-ai)
 
@@ -109,6 +110,14 @@ ESLyric doesn't exist on macOS, so foo_navidrome ships its own lyrics panel:
 Lyrics come from Navidrome's `getLyricsBySongId.view` (embedded or sidecar `.lrc` lyrics on the server). When the server has timings, the current line is highlighted and kept centred as the song plays; otherwise the lyrics show as plain text. On servers without that endpoint it falls back to the classic artist/title `getLyrics.view` lookup. Lyrics are cached for the session, so replaying a track doesn't refetch. Windows' panel works the same way.
 
 Other components can read the same lyrics through the `navidrome_lyrics_api` service (both platforms). [foo_ui_panels](https://github.com/santiagorod92/foo_ui_panels)' lyrics panel uses it, so Panels UI skins show your server's lyrics on Windows and macOS.
+
+## Lyrics in any player that reads tags
+
+Besides the **Navidrome Lyrics** panel and the ESLyric bridge, foo_navidrome can expose a track's lyrics as ordinary metadata: `%syncedlyrics%` when the text is time-stamped, `%lyrics%` otherwise. The panel and ESLyric each ask Navidrome for the lyrics themselves; here they travel with the track, so any player that renders lyrics from a track's metadata shows them without a lookup of its own. Nothing is written to your audio files or their tags.
+
+The text comes from Navidrome's `getLyricsBySongId.view`, the same source the panel uses (embedded or sidecar `.lrc` lyrics on the server). When the server offers the OpenSubsonic `songLyrics` v2 enhanced set, word-level timings survive as `<mm:ss.xx>` stamps inside each line, and a server translation (`kind: translation`, e.g. from a TTML source) is written under each original line with the same timestamp, the layout bilingual `.lrc` files use.
+
+A `navidrome://` track has no file of its own, so its info is built when it is opened for playback. **Preferences › Tools › Navidrome › Add Navidrome lyrics to the track's metadata** is off by default: turn it on and a track's lyrics are attached to its metadata when it starts playing. The lyrics of the next track are fetched while the current one plays; a track started by hand whose lyrics aren't known yet waits up to a second for them. If the server doesn't answer, foo_navidrome stops waiting for a minute so playback isn't slowed down. The lyrics stay in the track's info until it's played again with the switch off. Nothing is written to your audio files.
 
 ## Instant Mix and AudioMuse-AI
 

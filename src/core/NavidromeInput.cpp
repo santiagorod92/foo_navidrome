@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "NavidromeDebugLog.h"
 #include "NavidromeGuids.h"
+#include "NavidromeSettings.h"
 #include "NavidromeTrackInput.h"
 #include "SubsonicTypes.h"
 #include <SDK/input_impl.h>
@@ -20,9 +21,13 @@ public:
         if (reason == input_open_info_write) throw exception_tagging_unsupported();
         m_track = navidrome::parseTrackURI(p_path ? p_path : "");
         if (m_track.id.empty()) throw exception_io_data();
+        m_decodeOpen = reason == input_open_decode;
     }
 
-    void get_info(file_info& info, abort_callback&) { navidrome::applyTrackInfo(m_track, info); }
+    void get_info(file_info& info, abort_callback& abort) {
+        navidrome::applyTrackInfo(m_track, info);
+        navidrome::applyLyricsMeta(m_track, info, m_decodeOpen && navidrome::cfg_lyrics_metadata.get(), abort);
+    }
 
     t_filestats2 get_stats2(uint32_t, abort_callback&) { return filestats2_invalid; }
 
@@ -54,6 +59,7 @@ public:
 private:
     navidrome::TrackURI     m_track;
     navidrome::TrackDecoder m_decoder;
+    bool                    m_decodeOpen = false;
 };
 
 static input_singletrack_factory_t<navidrome_input, input_entry::flag_redirect>

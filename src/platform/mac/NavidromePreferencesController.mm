@@ -156,6 +156,7 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
 @property (nonatomic, strong) NSButton           *testButton;
 @property (nonatomic, strong) NSButton           *headersButton;
 @property (nonatomic, strong) NSButton           *scrobbleCheckbox;
+@property (nonatomic, strong) NSButton           *lyricsMetadataCheckbox;
 @property (nonatomic, strong) NSButton           *rescanButton;
 @property (nonatomic, strong) NSTextField        *scanStatusLabel;
 @property (nonatomic, strong) NSButton           *verboseCheckbox;
@@ -249,6 +250,18 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
                                       "server, and feeds any Last.fm / ListenBrainz relay it has "
                                       "configured.");
     [root addSubview:_scrobbleCheckbox];
+
+    _lyricsMetadataCheckbox = [NSButton checkboxWithTitle:NDTr("Add Navidrome lyrics to the track's metadata")
+                                                   target:self
+                                                   action:@selector(lyricsMetadataToggled:)];
+    _lyricsMetadataCheckbox.translatesAutoresizingMaskIntoConstraints = NO;
+    [root addSubview:_lyricsMetadataCheckbox];
+
+    NSTextField *lyricsMetadataHint = [NSTextField wrappingLabelWithString:NDTr("Lyrics panels and scripts that read %syncedlyrics% or %lyrics% can show them. Nothing is written to the audio file.")];
+    lyricsMetadataHint.translatesAutoresizingMaskIntoConstraints = NO;
+    lyricsMetadataHint.textColor = [NSColor secondaryLabelColor];
+    lyricsMetadataHint.font = [NSFont systemFontOfSize:11];
+    [root addSubview:lyricsMetadataHint];
 
     NSTextField *lFormat  = makeLabel(NDTr("Stream as:"));
     NSTextField *lBitrate = makeLabel(NDTr("Max bitrate:"));
@@ -451,11 +464,18 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
         [_scrobbleCheckbox.topAnchor constraintEqualToAnchor:_headersButton.bottomAnchor constant:vGap],
         [_scrobbleCheckbox.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:pad + labelW + 8],
 
+        [_lyricsMetadataCheckbox.topAnchor constraintEqualToAnchor:_scrobbleCheckbox.bottomAnchor constant:vGap],
+        [_lyricsMetadataCheckbox.leadingAnchor constraintEqualToAnchor:_scrobbleCheckbox.leadingAnchor],
+
         [lFormat.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:pad],
         [lFormat.widthAnchor constraintEqualToConstant:labelW],
         [lFormat.centerYAnchor constraintEqualToAnchor:_formatPopup.centerYAnchor],
 
-        [_formatPopup.topAnchor constraintEqualToAnchor:_scrobbleCheckbox.bottomAnchor constant:vGap],
+        [lyricsMetadataHint.topAnchor constraintEqualToAnchor:_lyricsMetadataCheckbox.bottomAnchor constant:4],
+        [lyricsMetadataHint.leadingAnchor constraintEqualToAnchor:_lyricsMetadataCheckbox.leadingAnchor constant:20],
+        [lyricsMetadataHint.trailingAnchor constraintLessThanOrEqualToAnchor:root.trailingAnchor constant:-pad],
+
+        [_formatPopup.topAnchor constraintEqualToAnchor:lyricsMetadataHint.bottomAnchor constant:vGap],
         [_formatPopup.leadingAnchor constraintEqualToAnchor:lFormat.trailingAnchor constant:8],
 
         [lBitrate.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:pad],
@@ -617,6 +637,8 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
     _passwordField.stringValue = [NSString stringWithUTF8String:navidrome::cfg_password.get().c_str()];
     _scrobbleCheckbox.state    = navidrome::cfg_scrobble.get() ? NSControlStateValueOn
                                                                : NSControlStateValueOff;
+    _lyricsMetadataCheckbox.state = navidrome::cfg_lyrics_metadata.get() ? NSControlStateValueOn
+                                                                    : NSControlStateValueOff;
     _verboseCheckbox.state     = navidrome::verboseLoggingEnabled() ? NSControlStateValueOn
                                                                     : NSControlStateValueOff;
 
@@ -657,6 +679,10 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
 
 - (IBAction)scrobbleToggled:(id)sender {
     navidrome::cfg_scrobble.set(_scrobbleCheckbox.state == NSControlStateValueOn);
+}
+
+- (IBAction)lyricsMetadataToggled:(id)sender {
+    navidrome::cfg_lyrics_metadata.set(_lyricsMetadataCheckbox.state == NSControlStateValueOn);
 }
 
 - (IBAction)transcodeChanged:(id)sender {
