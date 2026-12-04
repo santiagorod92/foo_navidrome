@@ -502,29 +502,6 @@ inline std::string formatLyricsLRC(const Lyrics& l) {
     return out;
 }
 
-inline bool lyricsTextHasTimestamps(const std::string& text) {
-    std::size_t lineStart = 0;
-    while (lineStart <= text.size()) {
-        std::size_t pos = lineStart;
-        while (pos < text.size() && (text[pos] == ' ' || text[pos] == '\t')) ++pos;
-        if (pos < text.size() && text[pos] == '[') {
-            ++pos;
-            std::size_t minuteDigits = 0;
-            while (pos < text.size() && text[pos] >= '0' && text[pos] <= '9') { ++pos; ++minuteDigits; }
-            if (minuteDigits > 0 && pos < text.size() && text[pos] == ':') {
-                ++pos;
-                std::size_t secondDigits = 0;
-                while (pos < text.size() && text[pos] >= '0' && text[pos] <= '9') { ++pos; ++secondDigits; }
-                if (secondDigits > 0) return true;
-            }
-        }
-        const std::size_t next = text.find('\n', lineStart);
-        if (next == std::string::npos) break;
-        lineStart = next + 1;
-    }
-    return false;
-}
-
 inline int activeLyricLine(const Lyrics& l, long long positionMs) {
     if (!l.synced || l.lines.empty()) return -1;
     auto it = std::upper_bound(l.lines.begin(), l.lines.end(), positionMs,
