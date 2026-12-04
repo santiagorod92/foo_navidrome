@@ -390,33 +390,30 @@ inline std::string lrcClock(long long ms) {
 
 inline std::string lrcTimestamp(long long ms) { return "[" + lrcClock(ms) + "]"; }
 
-inline std::string lrcFromCueLines(const json::Value& entry, long long offset) {
-    const auto timed = [offset](long long start) { return (std::max)(0LL, start - offset); };
-    struct Piece { long long start; std::string text; };
-    std::vector<Piece> lines;
-    for (auto* cueLine : entry["cueLine"].items()) {
-        std::string text;
-        for (auto* cue : (*cueLine)["cue"].items()) {
-            const std::string value = jStr(*cue, "value");
-            if (value.empty()) continue;
-            if (!text.empty() && text.back() != ' ' && value.front() != ' ') text += ' ';
-            if (cue->has("start")) text += "<" + lrcClock(timed(jLong(*cue, "start"))) + ">";
-            text += value;
-        }
-        if (text.empty()) text = jStr(*cueLine, "value");
-        if (text.empty()) continue;
-        lines.push_back({ cueLine->has("start") ? timed(jLong(*cueLine, "start")) : -1, text });
+inline bool isBlankLyricText(const std::string& text) {
+    return text.find_first_not_of(" \t\r\n") == std::string::npos;
+}
+
+inline std::string wordTimedText(const json::Value& cueLine, long long offset) {
+    const std::string value = jStr(cueLine, "value");
+    struct Mark { std::size_t at; long long ms; };
+    std::vector<Mark> marks;
+    for (auto* cue : cueLine["cue"].items()) {
+        if (!cue->has("start") || !cue->has("byteStart") || isBlankLyricText(jStr(*cue, "value"))) continue;
+        const long long at = jLong(*cue, "byteStart");
+        if (at < 0 || static_cast<std::size_t>(at) >= value.size()) continue;
+        if ((static_cast<unsigned char>(value[static_cast<std::size_t>(at)]) & 0xC0) == 0x80) continue;
+        marks.push_back({ static_cast<std::size_t>(at), (std::max)(0LL, jLong(*cue, "start") - offset) });
     }
-    if (lines.empty()) return {};
-    std::stable_sort(lines.begin(), lines.end(),
-                     [](const Piece& a, const Piece& b) { return a.start < b.start; });
+    std::stable_sort(marks.begin(), marks.end(), [](const Mark& a, const Mark& b) { return a.at < b.at; });
     std::string out;
-    for (const auto& line : lines) {
-        if (line.start >= 0) out += "[" + lrcClock(line.start) + "]";
-        out += line.text;
-        out += "\n";
+    std::size_t pos = 0;
+    for (const auto& m : marks) {
+        out.append(value, pos, m.at - pos);
+        out += "<" + lrcClock(m.ms) + ">";
+        pos = m.at;
     }
-    while (!out.empty() && out.back() == '\n') out.pop_back();
+    out.append(value, pos, std::string::npos);
     return out;
 }
 
@@ -430,23 +427,28 @@ inline std::vector<Lyrics> parseLyricsList(const json::Value& inner) {
         l.lang   = jStr(*e, "lang");
         const std::string kind = jStr(*e, "kind");
         const long long offset = jLong(*e, "offset");
+        std::unordered_map<long long, std::string> timedByIndex;
+        if (l.synced)
+            for (auto* cueLine : (*e)["cueLine"].items())
+                if (cueLine->has("index")) timedByIndex[jLong(*cueLine, "index")] = wordTimedText(*cueLine, offset);
+        long long index = 0;
         for (auto* ln : (*e)["line"].items()) {
+            const long long lineIndex = index++;
             LyricLine line;
             line.text = jStr(*ln, "value");
             if (l.synced) {
                 if (!ln->has("start")) continue;
                 line.startMs = (std::max)(0LL, jLong(*ln, "start") - offset);
+                const auto timed = timedByIndex.find(lineIndex);
+                l.wordTimed.push_back({ line.startMs, timed == timedByIndex.end() ? line.text : timed->second });
             }
             l.lines.push_back(std::move(line));
         }
-        if (l.synced)
-            std::stable_sort(l.lines.begin(), l.lines.end(),
-                             [](const LyricLine& a, const LyricLine& b) { return a.startMs < b.startMs; });
-        l.lrcText = lrcFromCueLines(*e, offset);
-        for (auto* cueLine : (*e)["cueLine"].items()) {
-            if (!cueLine->has("end")) continue;
-            const long long end = (std::max)(0LL, jLong(*cueLine, "end") - offset);
-            if (end > l.endMs) l.endMs = end;
+        if (timedByIndex.empty()) l.wordTimed.clear();
+        if (l.synced) {
+            const auto byStart = [](const LyricLine& a, const LyricLine& b) { return a.startMs < b.startMs; };
+            std::stable_sort(l.lines.begin(), l.lines.end(), byStart);
+            std::stable_sort(l.wordTimed.begin(), l.wordTimed.end(), byStart);
         }
         if (l.empty()) continue;
         if (kind == "translation") translations.push_back(std::move(l));
@@ -460,7 +462,13 @@ inline std::vector<Lyrics> parseLyricsList(const json::Value& inner) {
     }
     std::stable_sort(all.begin(), all.end(),
                      [](const Lyrics& a, const Lyrics& b) { return a.synced && !b.synced; });
-    if (!all.empty() && !translations.empty()) all.front().translation = std::move(translations.front().lines);
+    if (!all.empty() && all.front().synced) {
+        for (auto& t : translations) {
+            if (!t.synced) continue;
+            all.front().translation = std::move(t.lines);
+            break;
+        }
+    }
     return all;
 }
 
@@ -470,60 +478,27 @@ inline Lyrics parseLegacyLyrics(const json::Value& inner) {
     return parseLyricsText(jStr(*items[0], "value"));
 }
 
-inline bool translatedTextFor(const std::vector<LyricLine>& translation, long long startMs, std::string& out) {
-    for (const auto& t : translation) {
-        if (t.text.empty()) continue;
-        const long long delta = t.startMs - startMs;
-        if (delta >= -10 && delta <= 10) {
-            out = t.text;
-            return true;
-        }
-    }
-    return false;
-}
-
-inline std::string formatLyricsLRC(const Lyrics& l, long long trackEndMs = -1) {
-    struct Piece { long long start; std::string text; };
-    std::vector<Piece> base;
-    if (!l.lrcText.empty()) {
-        std::size_t pos = 0;
-        while (pos <= l.lrcText.size()) {
-            const std::size_t nl = l.lrcText.find('\n', pos);
-            const std::string line = l.lrcText.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
-            long long ms = 0;
-            const std::size_t consumed = parseLrcTimeTag(line, ms);
-            base.push_back({ consumed == 0 ? -1 : ms, consumed == 0 ? line : line.substr(consumed) });
-            if (nl == std::string::npos) break;
-            pos = nl + 1;
-        }
-    } else {
-        for (const auto& line : l.lines) {
-            if (line.text.empty()) continue;
-            base.push_back({ line.startMs, line.text });
+inline std::string formatLyricsLRC(const Lyrics& l) {
+    const auto& base = l.wordTimed.empty() ? l.lines : l.wordTimed;
+    std::vector<std::vector<const std::string*>> translated(base.size());
+    if (l.synced) {
+        for (const auto& t : l.translation) {
+            if (t.startMs < 0 || isBlankLyricText(t.text)) continue;
+            const auto it = std::upper_bound(base.begin(), base.end(), t.startMs + 10,
+                                             [](long long ms, const LyricLine& line) { return ms < line.startMs; });
+            if (it == base.begin()) continue;
+            const auto i = static_cast<std::size_t>(it - base.begin()) - 1;
+            if (!isBlankLyricText(base[i].text)) translated[i].push_back(&t.text);
         }
     }
     std::string out;
     for (std::size_t i = 0; i < base.size(); ++i) {
-        if (base[i].start >= 0) out += lrcTimestamp(base[i].start);
-        out += base[i].text;
-        std::string translated;
-        if (!l.translation.empty() && base[i].start >= 0
-            && translatedTextFor(l.translation, base[i].start, translated)) {
-            long long at = base[i].start;
-            if (i + 1 < base.size() && base[i + 1].start >= base[i].start) {
-                at = base[i + 1].start;
-            } else if (l.endMs > base[i].start) {
-                at = l.endMs;
-            } else if (trackEndMs > base[i].start) {
-                at = trackEndMs + 1000;
-            }
-            out += '\n';
-            out += lrcTimestamp(at);
-            out += translated;
-        }
-        out += '\n';
+        if (i > 0) out += '\n';
+        const std::string stamp = l.synced && base[i].startMs >= 0 ? lrcTimestamp(base[i].startMs) : std::string();
+        out += stamp + base[i].text;
+        for (const auto* t : translated[i]) out += "\n" + stamp + *t;
     }
-    while (!out.empty() && out.back() == '\n') out.pop_back();
+    while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
     return out;
 }
 

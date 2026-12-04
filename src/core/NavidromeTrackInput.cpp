@@ -444,8 +444,7 @@ std::shared_ptr<LyricsJob> startLyricsJob(const navidrome::TrackURI& track) {
                 NAVIDROME_WARN("Lyrics", "id=" + track.id + " fetch failed (" + error + ")");
                 return;
             }
-            text = navidrome::formatLyricsLRC(
-                lyrics, track.duration > 0.0 ? static_cast<long long>(track.duration * 1000.0) : -1);
+            text = navidrome::formatLyricsLRC(lyrics);
             NAVIDROME_LOG("Lyrics", "id=" + track.id + " metadata "
                           + (text.empty() ? std::string("none") : std::to_string(text.size()) + " bytes"));
         });
@@ -460,8 +459,7 @@ std::shared_ptr<LyricsJob> startLyricsJob(const navidrome::TrackURI& track) {
 std::string lyricsTextForTrack(const navidrome::TrackURI& track, abort_callback& abort) {
     navidrome::Lyrics cached;
     if (navidrome::lyricsCache().get(track.id, cached))
-        return navidrome::formatLyricsLRC(
-            cached, track.duration > 0.0 ? static_cast<long long>(track.duration * 1000.0) : -1);
+        return navidrome::formatLyricsLRC(cached);
     const auto job = startLyricsJob(track);
     std::unique_lock<std::mutex> lock(job->mutex);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(kLyricsWaitMs);

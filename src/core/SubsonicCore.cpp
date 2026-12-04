@@ -608,7 +608,7 @@ Lyrics SubsonicCore::getLyrics(const std::string& songId, const std::string& art
             auto all = parseLyricsList(root);
             NAVIDROME_LOG("Lyrics", "song " + songId + ": " + std::to_string(all.size()) +
                           " lyric set(s)" + (all.empty() ? "" : all[0].synced
-                              ? (all[0].lrcText.empty() ? ", synced" : ", synced (word timing)")
+                              ? (all[0].wordTimed.empty() ? ", synced" : ", synced (word timing)")
                               : ", plain"));
             return all.empty() ? Lyrics{} : std::move(all[0]);
         }
