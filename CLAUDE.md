@@ -162,7 +162,7 @@ anything repo-specific stays in the repo's own sections.
 - **Location:** one checkout, shared by all three repos: `../foobar2000/{SDK,helpers,helpers-mac,
   shared,foobar2000_component_client}` + `../pfc`. A bump therefore affects every repo at once. CI
   re-clones upstream's default branch on every run.
-- **In use: SDK-2026-10-01.** foobar2000 v2.26; C++20 is required (since 2026-09-16).
+- **In use: SDK-2026-12-03-v2.** foobar2000 v2.26; C++20 is required (since 2026-09-16).
 - **Bump procedure:**
   1. Clone the tag into a scratch dir.
   2. Run `diff -rq` against the sibling SDK folders.
@@ -176,6 +176,8 @@ anything repo-specific stays in the repo's own sections.
     `wrap_pfc_hooks.h`, and the ARM64EC link needed the hooks. `skipTrack.h` was added.
   - 2026-10-01: pfc's ARM64EC `/alternatename` is fixed (`#` names). `now_playing_album_art_notify`
     may now pass null data.
+  - 2026-12-03 (v2): pfc's `cpuid.cpp` calls `_xgetbv`, which clang-cl lacks on ARM64EC: stubbed in
+    `arm64ec_compat.h` (foo_ui_panels, foo_js_panel). `win32_op.cpp` moved from libPPUI to pfc.
 - **Upstream breakage:** a sync can break a build with no change on our side (a renamed
   target, a new required integration step). Diff the live upstream files and read the SDK
   changelog before debugging our code.
