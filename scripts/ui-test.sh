@@ -34,6 +34,10 @@ Scenarios (one implementation each, run on any platform that supports it)
   offline [ARTIFACT]    wine, win11: prefetch on (restored after), play an album, assert the next
                         track is downloaded into the cache, Playback > Next, assert it plays from
                         the offline copy (needs the Default or Repeat (playlist) playback order)
+  lyricsmeta [ARTIFACT] wine, win11: lyrics in the track's metadata on (restored after), play an album,
+                        assert the playing track's lyrics are attached (or the server has none) and
+                        the next track's are prefetched, Playback > Next, assert they come from the
+                        cache without waiting
   solo [ARTIFACT]       the sister component (SIBLING, default foo_ui_panels) moved out of
                         user-components and the Default UI selected for the run (both restored
                         after): assert it isn't loaded, then the smoke steps; foo_navidrome must
@@ -71,6 +75,7 @@ GUID_PREFIX='A1B2C3D4-1111-2222-AABB-CCDDEEFF'
 STREAM_FORMAT_KEY="cfg_var.${GUID_PREFIX}010C"
 UI_LANG_KEY="cfg_var.${GUID_PREFIX}0801"
 PREFETCH_KEY='foo_navidrome.prefetch'
+LYRICS_META_KEY="cfg_var.${GUID_PREFIX}0C01"
 UI_MODULE_KEY='cfg_var.094A28DA-C6E8-4392-BAF1-AD0F29E5B303'
 UI_MODULE_KEY2='cfg_var.22AF8F41-D22D-4529-B0ED-437BE9AEC30C'
 SIBLING="${SIBLING:-foo_ui_panels}"
@@ -121,7 +126,7 @@ wine_init() {
   WINE_CFG="$HOME/.foobar2000/profile/config.sqlite"
   XWIN="${XWIN_SDK:-$HOME/.local/share/xwin/sdk}"
   WCLICK_DIR="$REPO/build/tools"; WCLICK="$WCLICK_DIR/wclick.exe"
-  SUPPORTS="smoke playqueue search prefs i18n offline solo"
+  SUPPORTS="smoke playqueue search prefs i18n offline lyricsmeta solo"
 }
 build_wclick() {
   [ "$WCLICK" -nt "$REPO/tools/wclick.c" ] && return
@@ -217,7 +222,7 @@ win11_init() {
   LOG="$("$WVM" shared)/tmp/foo_navidrome_debug.log"
   WINE_CFG="${WINE_CFG:-$HOME/.foobar2000/profile/config.sqlite}"
   GUEST_PROFILE='AppData/Roaming/foobar2000-v2'
-  SUPPORTS="smoke playqueue search cui prefs i18n offline solo"
+  SUPPORTS="smoke playqueue search cui prefs i18n offline lyricsmeta solo"
 }
 win11_deploy() {
   local dll="${1:-$REPO/build-win/foo_navidrome.dll}"
@@ -659,6 +664,26 @@ scenario_offline() {
   post_checks offline
 }
 
+scenario_lyricsmeta() {
+  local prev
+  d deploy "${1:-}"
+  prev="$(d cfg_sql "SELECT value FROM configInts WHERE name = '$LYRICS_META_KEY';" 2>/dev/null || true)"
+  say "lyrics in the track's metadata on (was ${prev:-default}; restored on exit)"
+  d cfg_sql "INSERT OR REPLACE INTO configInts VALUES ('$LYRICS_META_KEY', 1);"
+  on_exit "cfg_restore_int '$LYRICS_META_KEY' '$prev'"
+  restart
+  play_first_album
+  expect 'Lyrics.*(LYRICS set|has no lyrics for the metadata|not ready within)' 15 "the playing track's lyrics were looked up"
+  expect 'Lyrics.*prefetching lyrics for the next track' 15 "the next track's lyrics are prefetched"
+  sleep 3
+  say "Playback > Next"
+  mark; d cmd "Next"
+  expect 'Lyrics.*(LYRICS set|has no lyrics for the metadata)' 30 "the next track's lyrics are attached"
+  seen 'Lyrics.*not ready within' && fail "the next track waited for its lyrics despite the prefetch"
+  ok "the next track didn't wait for its lyrics"
+  post_checks lyricsmeta
+}
+
 scenario_solo() {
   local prev
   d deploy "${1:-}"
@@ -748,7 +773,7 @@ esac
 HAVE_LOG=1
 CMD="${1:-}"; shift || true
 case "$CMD" in
-  smoke|playqueue|search|cui|prefs|i18n|offline|solo)
+  smoke|playqueue|search|cui|prefs|i18n|offline|lyricsmeta|solo)
     supports "$CMD"; "scenario_$CMD" "$@"; say "$PLATFORM $CMD passed" ;;
   browser) d open_browser ;;
   log)     d log_from 1 | tail -n "${1:-50}" ;;
