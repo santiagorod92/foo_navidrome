@@ -410,7 +410,7 @@ private:
         HWND lyrMeta = make(L"BUTTON", trw("Add Navidrome lyrics to the track's metadata").c_str(),
                             WS_TABSTOP|BS_AUTOCHECKBOX, IDC_LYRICS_META);
         HWND lyrHint = make(L"STATIC",
-                            trw("Any player that reads lyrics from tags can show them. Nothing is written to the audio file.").c_str(),
+                            trw("Lyrics panels and scripts that read %syncedlyrics% or %lyrics% can show them. Nothing is written to the audio file.").c_str(),
                             SS_LEFT|SS_NOPREFIX);
 
         m_format.Create(*this, CWindow::rcDefault, nullptr,

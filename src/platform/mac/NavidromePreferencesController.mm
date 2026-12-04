@@ -255,9 +255,13 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
                                                    target:self
                                                    action:@selector(lyricsMetadataToggled:)];
     _lyricsMetadataCheckbox.translatesAutoresizingMaskIntoConstraints = NO;
-    _lyricsMetadataCheckbox.toolTip =
-        NDTr("Any player that reads lyrics from tags can show them. Nothing is written to the audio file.");
     [root addSubview:_lyricsMetadataCheckbox];
+
+    NSTextField *lyricsMetadataHint = [NSTextField wrappingLabelWithString:NDTr("Lyrics panels and scripts that read %syncedlyrics% or %lyrics% can show them. Nothing is written to the audio file.")];
+    lyricsMetadataHint.translatesAutoresizingMaskIntoConstraints = NO;
+    lyricsMetadataHint.textColor = [NSColor secondaryLabelColor];
+    lyricsMetadataHint.font = [NSFont systemFontOfSize:11];
+    [root addSubview:lyricsMetadataHint];
 
     NSTextField *lFormat  = makeLabel(NDTr("Stream as:"));
     NSTextField *lBitrate = makeLabel(NDTr("Max bitrate:"));
@@ -467,7 +471,11 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
         [lFormat.widthAnchor constraintEqualToConstant:labelW],
         [lFormat.centerYAnchor constraintEqualToAnchor:_formatPopup.centerYAnchor],
 
-        [_formatPopup.topAnchor constraintEqualToAnchor:_lyricsMetadataCheckbox.bottomAnchor constant:vGap],
+        [lyricsMetadataHint.topAnchor constraintEqualToAnchor:_lyricsMetadataCheckbox.bottomAnchor constant:4],
+        [lyricsMetadataHint.leadingAnchor constraintEqualToAnchor:_lyricsMetadataCheckbox.leadingAnchor constant:20],
+        [lyricsMetadataHint.trailingAnchor constraintLessThanOrEqualToAnchor:root.trailingAnchor constant:-pad],
+
+        [_formatPopup.topAnchor constraintEqualToAnchor:lyricsMetadataHint.bottomAnchor constant:vGap],
         [_formatPopup.leadingAnchor constraintEqualToAnchor:lFormat.trailingAnchor constant:8],
 
         [lBitrate.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:pad],
