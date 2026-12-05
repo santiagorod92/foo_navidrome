@@ -206,6 +206,7 @@ public:
         SetDlgItemText(IDC_PASS, L"");
         CheckDlgButton(IDC_SCROBBLE, BST_CHECKED);
         CheckDlgButton(IDC_LYRICS_META, BST_UNCHECKED);
+        m_translation.SetCurSel(0);
         CheckDlgButton(IDC_VERBOSE, BST_UNCHECKED);
         m_format.SetCurSel(0);
         m_bitrate.SetCurSel(0);
@@ -239,6 +240,7 @@ public:
         COMMAND_HANDLER_EX(IDC_FORMAT,  CBN_SELCHANGE, OnChanged)
         COMMAND_HANDLER_EX(IDC_BITRATE, CBN_SELCHANGE, OnChanged)
         COMMAND_HANDLER_EX(IDC_LANGUAGE, CBN_SELCHANGE, OnChanged)
+        COMMAND_HANDLER_EX(IDC_TRANSLATION, CBN_SELCHANGE, OnChanged)
         COMMAND_HANDLER_EX(IDC_LASTFM_KEY, EN_CHANGE, OnChanged)
         COMMAND_HANDLER_EX(IDC_RESCAN, BN_CLICKED, OnRescan)
         COMMAND_HANDLER_EX(IDC_DIAG, BN_CLICKED, OnCopyDiagnostics)
@@ -357,7 +359,7 @@ private:
            IDC_HEADERS=1006, IDC_SCROBBLE=1007, IDC_FORMAT=1008, IDC_BITRATE=1009,
            IDC_RESCAN=1010, IDC_SCAN_STATUS=1011, IDC_DIAG=1012, IDC_LOGDIR=1013,
            IDC_DIAG_STATUS=1014, IDC_LANGUAGE=1015, IDC_PROFILE=1016, IDC_PROFILE_ADD=1017,
-           IDC_PROFILE_REMOVE=1018, IDC_LASTFM_KEY=1019, IDC_VERBOSE=1020, IDC_LYRICS_META=1021 };
+           IDC_PROFILE_REMOVE=1018, IDC_LASTFM_KEY=1019, IDC_VERBOSE=1020, IDC_LYRICS_META=1021, IDC_TRANSLATION=1022 };
 
     static constexpr UINT WM_TEST_RESULT = WM_USER + 200;
     static constexpr UINT WM_SCAN_STATUS = WM_USER + 201;
@@ -390,6 +392,7 @@ private:
         HWND lblRate = make(L"STATIC", trw("Max bitrate:").c_str(), 0);
         HWND lblLang = make(L"STATIC", trw("Language:").c_str(), 0);
         HWND lblLastFm = make(L"STATIC", trw("Last.fm API key:").c_str(), 0);
+        HWND lblTrans = make(L"STATIC", trw("Translations:").c_str(), 0);
 
         const DWORD editSty = WS_BORDER|WS_TABSTOP|ES_AUTOHSCROLL;
         HWND url  = make(L"EDIT", L"", editSty, IDC_URL);
@@ -412,6 +415,12 @@ private:
         HWND lyrHint = make(L"STATIC",
                             trw("Lyrics panels and scripts that read %syncedlyrics% or %lyrics% can show them. Nothing is written to the audio file.").c_str(),
                             SS_LEFT|SS_NOPREFIX);
+
+        m_translation.Create(*this, CWindow::rcDefault, nullptr,
+            WS_CHILD|WS_VISIBLE|WS_TABSTOP|WS_VSCROLL|CBS_DROPDOWNLIST, 0, IDC_TRANSLATION);
+        m_translation.SetFont(f);
+        for (const auto& opt : navidrome::lyricsTranslationLayoutOptions())
+            m_translation.AddString(trw(opt.label).c_str());
 
         m_format.Create(*this, CWindow::rcDefault, nullptr,
             WS_CHILD|WS_VISIBLE|WS_TABSTOP|WS_VSCROLL|CBS_DROPDOWNLIST, 0, IDC_FORMAT);
@@ -465,7 +474,7 @@ private:
         const int step  = rowH + s(8);
         const int pad = s(8), gap = s(8);
         int labelW = 0;
-        for (HWND l : { lblProf, lblUrl, lblUser, lblPass, lblFmt, lblRate, lblLang, lblLastFm })
+        for (HWND l : { lblProf, lblUrl, lblUser, lblPass, lblFmt, lblRate, lblLang, lblLastFm, lblTrans })
             labelW = (std::max)(labelW, textWidth(l));
         const int x = pad + labelW + gap;
         const int fieldW = s(300), statusW = s(240);
@@ -510,6 +519,7 @@ private:
             place(lyrHint, x, y, hintW, lineH * 2);
         }
         y += lineH * 2 + s(8);
+        label(lblTrans, y); place(m_translation, x, y, fieldW, s(220)); y += step;
         label(lblFmt, y);   place(m_format,  x, y, s(240), s(220));  y += step;
         label(lblRate, y);  place(m_bitrate, x, y, s(240), s(220));  y += step;
         label(lblLang, y);  place(m_language, x, y, s(240), s(220));  y += rowH + s(4);
@@ -613,6 +623,7 @@ private:
         SetDlgItemText(IDC_PASS, pfc::stringcvt::string_wide_from_utf8(navidrome::cfg_password.get().c_str()));
         CheckDlgButton(IDC_SCROBBLE, navidrome::cfg_scrobble.get() ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(IDC_LYRICS_META, navidrome::cfg_lyrics_metadata.get() ? BST_CHECKED : BST_UNCHECKED);
+        m_translation.SetCurSel(static_cast<int>(navidrome::lyricsTranslationLayoutFromInt(navidrome::cfg_lyrics_translation_layout.get())));
         CheckDlgButton(IDC_VERBOSE, navidrome::verboseLoggingEnabled() ? BST_CHECKED : BST_UNCHECKED);
 
         std::string format = navidrome::cfg_stream_format.get().c_str();
@@ -644,6 +655,13 @@ private:
         navidrome::cfg_password.set(getText(IDC_PASS).c_str());
         navidrome::cfg_scrobble.set(IsDlgButtonChecked(IDC_SCROBBLE) == BST_CHECKED);
         navidrome::cfg_lyrics_metadata.set(IsDlgButtonChecked(IDC_LYRICS_META) == BST_CHECKED);
+        const int ti = m_translation.GetCurSel();
+        const auto& layouts = navidrome::lyricsTranslationLayoutOptions();
+        if (ti >= 0 && static_cast<std::size_t>(ti) < layouts.size()
+            && navidrome::cfg_lyrics_translation_layout.get() != static_cast<int>(layouts[ti].value)) {
+            navidrome::cfg_lyrics_translation_layout.set(static_cast<int>(layouts[ti].value));
+            NAVIDROME_LOG("Lyrics", "translation layout set to " + std::to_string(ti));
+        }
         navidrome::setVerboseLogging(IsDlgButtonChecked(IDC_VERBOSE) == BST_CHECKED);
         navidrome::cfg_lastfm_api_key.set(navidrome::lastfm::trimSpaces(getText(IDC_LASTFM_KEY)).c_str());
 
@@ -773,7 +791,7 @@ private:
         return 0;
     }
 
-    CComboBox m_format, m_bitrate, m_language, m_profile;
+    CComboBox m_format, m_bitrate, m_language, m_profile, m_translation;
     HWND m_credit[2] = {};
     CFont m_sectionFont;
     int  m_minCreditY = 0;

@@ -478,7 +478,26 @@ inline Lyrics parseLegacyLyrics(const json::Value& inner) {
     return parseLyricsText(jStr(*items[0], "value"));
 }
 
-inline std::string formatLyricsLRC(const Lyrics& l) {
+enum class LyricsTranslationLayout : int { WithOriginal = 0, BeforeNextLine = 1 };
+
+struct LyricsTranslationLayoutOption { const char* label; LyricsTranslationLayout value; };
+
+inline const std::vector<LyricsTranslationLayoutOption>& lyricsTranslationLayoutOptions() {
+    static const std::vector<LyricsTranslationLayoutOption> k = {
+        { N_("Under the original line (same timestamp)"), LyricsTranslationLayout::WithOriginal },
+        { N_("At the next line's timestamp"),             LyricsTranslationLayout::BeforeNextLine },
+    };
+    return k;
+}
+
+inline LyricsTranslationLayout lyricsTranslationLayoutFromInt(long long v) {
+    return v == static_cast<int>(LyricsTranslationLayout::BeforeNextLine) ? LyricsTranslationLayout::BeforeNextLine
+                                                                          : LyricsTranslationLayout::WithOriginal;
+}
+
+inline std::string formatLyricsLRC(const Lyrics& l,
+                                   LyricsTranslationLayout layout = LyricsTranslationLayout::WithOriginal,
+                                   long long trackEndMs = 0) {
     const auto& base = l.wordTimed.empty() ? l.lines : l.wordTimed;
     std::vector<std::vector<const std::string*>> translated(base.size());
     if (l.synced) {
@@ -496,7 +515,13 @@ inline std::string formatLyricsLRC(const Lyrics& l) {
         if (i > 0) out += '\n';
         const std::string stamp = l.synced && base[i].startMs >= 0 ? lrcTimestamp(base[i].startMs) : std::string();
         out += stamp + base[i].text;
-        for (const auto* t : translated[i]) out += "\n" + stamp + *t;
+        if (translated[i].empty()) continue;
+        std::string tstamp = stamp;
+        if (layout == LyricsTranslationLayout::BeforeNextLine && !stamp.empty()) {
+            if (i + 1 < base.size() && base[i + 1].startMs >= base[i].startMs) tstamp = lrcTimestamp(base[i + 1].startMs);
+            else if (trackEndMs > base[i].startMs) tstamp = lrcTimestamp(trackEndMs + 1000);
+        }
+        for (const auto* t : translated[i]) out += "\n" + tstamp + *t;
     }
     while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
     return out;

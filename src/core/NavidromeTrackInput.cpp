@@ -524,7 +524,8 @@ void navidrome::applyLyricsMeta(const TrackURI& track, file_info& info, bool ena
     }
     Lyrics lyrics;
     if (track.id.empty() || !lyricsForMeta(track, abort, lyrics)) return;
-    const std::string text = formatLyricsLRC(lyrics);
+    const std::string text = formatLyricsLRC(lyrics, lyricsTranslationLayoutFromInt(cfg_lyrics_translation_layout.get()),
+                                             static_cast<long long>(track.duration * 1000.0));
     if (isBlankLyricText(text)) {
         NAVIDROME_LOG("Lyrics", "id=" + track.id + " has no lyrics for the metadata");
         return;

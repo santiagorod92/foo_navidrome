@@ -333,6 +333,30 @@ TEST_CASE(testLyricsTranslationInterleaved) {
           "a translation line goes under the line playing at its start, one before the first line is dropped");
 }
 
+TEST_CASE(testLyricsTranslationBeforeNextLine) {
+    using navidrome::LyricsTranslationLayout;
+    const auto sets = navidrome::parseLyricsList(parseJson(
+        R"({"lyricsList":{"structuredLyrics":[
+            {"kind":"main","synced":true,"line":[{"start":1000,"value":"one"},{"start":2000,"value":"two"},{"start":3000,"value":"three"}]},
+            {"kind":"translation","synced":true,"line":[{"start":1000,"value":"yi"},{"start":3000,"value":"san"}]}]}})"));
+    check(navidrome::formatLyricsLRC(sets[0], LyricsTranslationLayout::BeforeNextLine, 10000) ==
+          "[00:01.00]one\n[00:02.00]yi\n[00:02.00]two\n[00:03.00]three\n[00:11.00]san",
+          "a translation takes the next line's timestamp, the last one a second past the track's end");
+    check(navidrome::formatLyricsLRC(sets[0], LyricsTranslationLayout::BeforeNextLine) ==
+          "[00:01.00]one\n[00:02.00]yi\n[00:02.00]two\n[00:03.00]three\n[00:03.00]san",
+          "without a track length the last translation keeps its line's timestamp");
+    check(navidrome::formatLyricsLRC(sets[0], LyricsTranslationLayout::WithOriginal, 10000) ==
+          "[00:01.00]one\n[00:01.00]yi\n[00:02.00]two\n[00:03.00]three\n[00:03.00]san",
+          "the default layout ignores the track length");
+    check(navidrome::lyricsTranslationLayoutFromInt(1) == LyricsTranslationLayout::BeforeNextLine
+          && navidrome::lyricsTranslationLayoutFromInt(0) == LyricsTranslationLayout::WithOriginal
+          && navidrome::lyricsTranslationLayoutFromInt(7) == LyricsTranslationLayout::WithOriginal,
+          "an unknown stored value falls back to the default layout");
+    check(navidrome::lyricsTranslationLayoutOptions().size() == 2
+          && navidrome::lyricsTranslationLayoutOptions()[1].value == LyricsTranslationLayout::BeforeNextLine,
+          "the options list both layouts in the order the prefs pages show them");
+}
+
 TEST_CASE(testLyricsTranslationWordTiming) {
     const auto sets = navidrome::parseLyricsList(parseJson(
         R"({"lyricsList":{"structuredLyrics":[

@@ -166,6 +166,7 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
 @property (nonatomic, strong) NSPopUpButton      *formatPopup;
 @property (nonatomic, strong) NSPopUpButton      *bitratePopup;
 @property (nonatomic, strong) NSPopUpButton      *languagePopup;
+@property (nonatomic, strong) NSPopUpButton      *translationPopup;
 @property (nonatomic, strong) NSSecureTextField  *lastFmKeyField;
 @end
 
@@ -262,6 +263,15 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
     lyricsMetadataHint.textColor = [NSColor secondaryLabelColor];
     lyricsMetadataHint.font = [NSFont systemFontOfSize:11];
     [root addSubview:lyricsMetadataHint];
+
+    NSTextField *lTranslation = makeLabel(NDTr("Translations:"));
+    _translationPopup = [[NSPopUpButton alloc] init];
+    _translationPopup.translatesAutoresizingMaskIntoConstraints = NO;
+    for (const auto &o : navidrome::lyricsTranslationLayoutOptions())
+        [_translationPopup addItemWithTitle:NDTr(o.label)];
+    _translationPopup.target = self;
+    _translationPopup.action = @selector(translationLayoutChanged:);
+    [root addSubview:_translationPopup];
 
     NSTextField *lFormat  = makeLabel(NDTr("Stream as:"));
     NSTextField *lBitrate = makeLabel(NDTr("Max bitrate:"));
@@ -475,7 +485,14 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
         [lyricsMetadataHint.leadingAnchor constraintEqualToAnchor:_lyricsMetadataCheckbox.leadingAnchor constant:20],
         [lyricsMetadataHint.trailingAnchor constraintLessThanOrEqualToAnchor:root.trailingAnchor constant:-pad],
 
-        [_formatPopup.topAnchor constraintEqualToAnchor:lyricsMetadataHint.bottomAnchor constant:vGap],
+        [lTranslation.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:pad],
+        [lTranslation.widthAnchor constraintEqualToConstant:labelW],
+        [lTranslation.centerYAnchor constraintEqualToAnchor:_translationPopup.centerYAnchor],
+
+        [_translationPopup.topAnchor constraintEqualToAnchor:lyricsMetadataHint.bottomAnchor constant:vGap],
+        [_translationPopup.leadingAnchor constraintEqualToAnchor:lTranslation.trailingAnchor constant:8],
+
+        [_formatPopup.topAnchor constraintEqualToAnchor:_translationPopup.bottomAnchor constant:vGap],
         [_formatPopup.leadingAnchor constraintEqualToAnchor:lFormat.trailingAnchor constant:8],
 
         [lBitrate.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:pad],
@@ -639,6 +656,7 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
                                                                : NSControlStateValueOff;
     _lyricsMetadataCheckbox.state = navidrome::cfg_lyrics_metadata.get() ? NSControlStateValueOn
                                                                     : NSControlStateValueOff;
+    [_translationPopup selectItemAtIndex:(NSInteger)navidrome::lyricsTranslationLayoutFromInt(navidrome::cfg_lyrics_translation_layout.get())];
     _verboseCheckbox.state     = navidrome::verboseLoggingEnabled() ? NSControlStateValueOn
                                                                     : NSControlStateValueOff;
 
@@ -683,6 +701,14 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
 
 - (IBAction)lyricsMetadataToggled:(id)sender {
     navidrome::cfg_lyrics_metadata.set(_lyricsMetadataCheckbox.state == NSControlStateValueOn);
+}
+
+- (IBAction)translationLayoutChanged:(id)sender {
+    const auto &layouts = navidrome::lyricsTranslationLayoutOptions();
+    NSInteger ti = _translationPopup.indexOfSelectedItem;
+    if (ti < 0 || ti >= (NSInteger)layouts.size()) return;
+    navidrome::cfg_lyrics_translation_layout.set(static_cast<int>(layouts[(std::size_t)ti].value));
+    NAVIDROME_LOG("Lyrics", "translation layout set to " + std::to_string((long)ti));
 }
 
 - (IBAction)transcodeChanged:(id)sender {
