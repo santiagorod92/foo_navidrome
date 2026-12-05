@@ -1,3 +1,15 @@
+## [1.49.1](https://github.com/santiagorod92/foo_navidrome/compare/v1.49.0...v1.49.1) (2026-12-05)
+
+### Fixed
+- **Lyrics translations in viewers that don't group lines** ([#62](https://github.com/santiagorod92/foo_navidrome/pull/62#issuecomment-7430589874), thanks @chu-shen):
+  a server translation written under its original line with the same timestamp was highlighted
+  together with it in lyrics viewers that show every line on its own. A new **Translations:** option
+  under *Preferences › Tools › Navidrome › Add Navidrome lyrics to the track's metadata* chooses
+  where it goes: *Under the original line (same timestamp)* (default, for viewers that show lines
+  sharing a timestamp together) or *At the next line's timestamp* (each translation just before the
+  next original line, the last one a second past the end of the track). A change applies the next
+  time a track is played.
+
 ## [1.49.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.48.0...v1.49.0) (2026-12-04)
 
 ### Added
