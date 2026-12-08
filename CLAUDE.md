@@ -111,9 +111,15 @@ anything repo-specific stays in the repo's own sections.
   server's search) and `biography` (`artist_info`), and JS Panel's `navidrome` script object.
   `navidrome_lyrics_api` feeds Panels UI's `lyrics_panel` and JS Panel's `navidrome.GetLyricsAsync`.
 - **Shared source:** foo_js_panel compiles foo_ui_panels' `src/gfx/canvas.h` and its backends
-  (`src/platform/win/gdi_canvas.*`, `src/platform/mac/mac_canvas.*`) from the sibling checkout
-  (`PANELS_UI_SRC`); its CI checks foo_ui_panels out next to it. A change to those files is
-  built in both repos in the same round.
+  (`src/platform/win/gdi_canvas.*`, `src/platform/mac/mac_canvas.*`) and `src/mcp/` from the
+  sibling checkout (`PANELS_UI_SRC`); its CI checks foo_ui_panels out next to it. A change to those
+  files is built in both repos in the same round, and foo_ui_panels is pushed first.
+- **MCP servers:** foo_ui_panels (skins, port 41760+) and foo_js_panel (panel scripts, port 41750+)
+  each serve MCP on 127.0.0.1, off by default, a Bearer token on every request, *View › <component>
+  › MCP server*. The SDK-free core is foo_ui_panels' `src/mcp/` (`pui::mcp`: JSON, HTTP, JSON-RPC,
+  listener, PNG, `on_thread`, the file tools with per-component roots, check and after-write hooks),
+  tested in foo_ui_panels' `tests/test_mcp.cpp`; each component only adds its tools and lifecycle.
+  `scripts/mcp-check.sh` (curl) in each repo drives every tool in a real foobar2000.
 - **Hosting:** Panels UI hosts JS Panel like any foreign UI element, by name
   (`$panel(<name>,JS Panel,…)`), and hands it the skin's `panel.<name>.script` through the
   `js_panel_api.h` contract (foo_js_panel's original, vendored byte-identical in foo_ui_panels):
@@ -480,7 +486,7 @@ One resolver: `scripts/version.sh` → `version_generated.h` (gitignored) → `D
 
 ## Decisions & Constraints
 
-- **Media Library integration is native via custom URI + `library_viewer`.** foobar's Music Folders only accepts filesystem paths — no SDK hook for a remote source. Two SDK extensions: `input_singletrack` for `navidrome://track/<id>?...` (metadata in URI so playlists render without a network round-trip; stream URL resolved at decode time so playlists survive credential rotation), and `library_viewer` registration.
+- **Media Library integration is native via custom URI + `library_viewer`.** foobar's Music Folders only accepts filesystem paths — no SDK hook for a remote source. Tried and dropped (2026-12-08): a `filesystem` service claiming `navidrome://` that lists tracks as files, to add the server through *Media Library › ⋯ › Add Network Location…* on macOS. That menu is the core's own (no SDK service extends it), and its dialog checks the URL scheme against a fixed list in the binary (`ftp`, `ftps`, `ftpes`, `http`, `https`, `webdav-http`, `webdav-https`, `smb`) and answers "Invalid folder" without asking any component's filesystem; Windows has no such dialog, and `library_manager` has no call to add a folder. Two SDK extensions: `input_singletrack` for `navidrome://track/<id>?...` (metadata in URI so playlists render without a network round-trip; stream URL resolved at decode time so playlists survive credential rotation), and `library_viewer` registration.
 
 - **Embedded browser: three mount points, one `NSViewController` class**, each mount creating a fresh instance (Cocoa requires one superview per NSView). Data sharing happens at the model layer (`SubsonicClient` singleton), not the VC.
 
