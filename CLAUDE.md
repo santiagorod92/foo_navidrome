@@ -223,10 +223,11 @@ anything repo-specific stays in the repo's own sections.
 - **Commits:** author Santiago Rodriguez only, no AI trailers. Push only at the end of an
   iteration.
 - **Renovate:** each repo's `renovate.json` extends foo_navidrome's `renovate/shared.json` (Mend
-  Renovate GitHub app, weekly, `chore(deps)` commits so a merge never releases). PRs: the SDK tag,
-  GitHub Actions, runner images, semantic-release, LLVM, xwin. Vendored `third_party/` libraries
-  (QuickJS-ng, miniz, bzip2, Columns UI SDK) only appear on the Dependency Dashboard issue: a bump
-  means re-vendoring by hand. Not tracked: WTL (SourceForge), lodash 3 and smp_docs (frozen on purpose).
+  Renovate GitHub app, weekly, `chore(deps)` commits so a merge never releases, no Dependency
+  Dashboard issue). PRs: the SDK tag, GitHub Actions, runner images, semantic-release, LLVM, xwin,
+  and the vendored `third_party/` libraries (QuickJS-ng, miniz, bzip2, Columns UI SDK), whose PR,
+  labelled `vendored`, only bumps the recorded version: the new upstream files are committed onto
+  that branch by hand. Not tracked: WTL (SourceForge), lodash 3 and smp_docs (frozen on purpose).
 - **CI path filters:** files that aren't part of the component don't trigger CI builds:
   `**.md`, issue forms, `LICENSE`, `.gitignore`, and local-only dev/test scripts and tools. The
   `paths-ignore` lists live in foo_ui_panels' and foo_js_panel's `build.yml` (push + PR; a new

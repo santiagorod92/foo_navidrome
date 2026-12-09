@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":semanticCommitTypeAll(chore)", "schedule:weekly"],
+  "extends": ["config:recommended", ":disableDependencyDashboard", ":semanticCommitTypeAll(chore)", "schedule:weekly"],
   "labels": ["dependencies"],
   "customManagers": [
     {
@@ -95,7 +95,8 @@
     },
     {
       "matchFileNames": ["third_party/**"],
-      "dependencyDashboardApproval": true
+      "labels": ["dependencies", "vendored"],
+      "prBodyNotes": ["Vendored library: this PR only bumps the recorded version. Copy the new upstream files into the same folder on this branch (unmodified), build and test every platform, then merge."]
     }
   ]
 }
