@@ -166,7 +166,7 @@ Then point foobar2000 at `http://127.0.0.1:8000` with the `AUDIOMUSE_API_TOKEN` 
 | Platform | Status |
 |----------|--------|
 | macOS         | ✅ Supported — shipped (Xcode, foobar2000 v2 for Mac) |
-| Windows x64   | ✅ Supported — runtime-verified on native foobar2000 for Windows (Visual Studio 2022, or cross-compiled on Linux) |
+| Windows x64   | ✅ Supported — runtime-verified on native foobar2000 for Windows (Visual Studio 2026, or cross-compiled on Linux) |
 | Windows x86   | ✅ Supported — same build, 32-bit binary shipped in the component |
 | Windows ARM64 | ✅ Supported — native ARM64EC binary, runtime-verified |
 | Linux         | ⚙️ Runs under Wine — loads the Windows x64 build |
@@ -537,7 +537,7 @@ server.
 ### Prerequisites
 
 - [foobar2000 v2 for Windows](https://www.foobar2000.org/)
-- Visual Studio 2022 (*Desktop development with C++* workload, MSVC v143 toolset + ATL; the project builds as C++20)
+- Visual Studio 2026 (*Desktop development with C++* workload, MSVC v145 toolset + ATL, plus the ARM64EC tools for that build; the project builds as C++20 with the static CRT)
 - foobar2000 SDK `SDK-2026-09-16` or newer — same directory layout as above
 
 ### Build steps
@@ -861,8 +861,8 @@ project is developed and tested with today:
 | **foobar2000** | v2.26 for Windows (x64, under Wine 11 Staging) and v2 for Mac (latest) | v2.0+ (auto-skipping tracks deleted on the server needs 2.26) |
 | **foobar2000 SDK** | `SDK-2026-12-03-v2` from [reupen/foobar2000-sdk-unmodified](https://github.com/reupen/foobar2000-sdk-unmodified) (CI clones the latest tag) | `SDK-2026-09-16` or newer: it adds `skipTrack.h` and requires C++20 |
 | **C++ standard** | C++20 for the component, C++17 for the SDK-free unit tests | |
-| **Windows compiler** | clang-cl / lld-link (LLVM 22) cross-compiling on Linux | Visual Studio 2022 (MSVC toolset **v143**, *Desktop development with C++* + ATL); this is what CI uses (`windows-2022` runner) |
-| **Windows SDK / CRT / ATL** | Windows SDK 10.0.26100 + MSVC CRT/ATL, fetched by [xwin](https://github.com/Jake-Shadle/xwin) 0.9.0 | whatever VS 2022 installs |
+| **Windows compiler** | clang-cl / lld-link (LLVM 22) cross-compiling on Linux | Visual Studio 2026 (MSVC toolset **v145**, *Desktop development with C++* + ATL, static CRT); this is what CI uses (`windows-2025` runner) |
+| **Windows SDK / CRT / ATL** | Windows SDK 10.0.26100 + MSVC CRT/ATL, fetched by [xwin](https://github.com/Jake-Shadle/xwin) 0.9.0 | whatever VS 2026 installs |
 | **WTL** | [WTL 10](https://sourceforge.net/projects/wtl/) (10.01 vendored in `third_party/wtl/` for CI; the Linux setup script fetches 10.0.10320) | WTL 10 |
 | **Columns UI SDK** | [reupen/columns_ui-sdk](https://github.com/reupen/columns_ui-sdk) 8.1.0, vendored in `third_party/columns_ui-sdk/` (`VERSION` = commit); only `ui_extension.cpp` is compiled in | nothing to install; tested against Columns UI 3.7.0 |
 | **macOS toolchain** | Xcode 15.4 (macOS 14.5 SDK) | Xcode 15+; deployment target **macOS 12.0** |
@@ -874,7 +874,7 @@ Pick whichever path matches the machine you have:
 | You have | Build with | Run foobar2000 on |
 |---|---|---|
 | Linux | `./scripts/win-setup-toolchain.sh` once, then `make win-build-launch` ([details](#building-on-linux-wine)) | Wine |
-| Windows | Visual Studio 2022 → `src/platform/win/foo_navidrome.vcxproj` ([details](#building-on-windows)) | native |
+| Windows | Visual Studio 2026 → `src/platform/win/foo_navidrome.vcxproj` ([details](#building-on-windows)) | native |
 | macOS | Xcode → `foo_navidrome.xcworkspace`, or `./scripts/mac-dev-build.sh` ([details](#building-on-macos)) | native |
 
 The unit tests (`tests/`) don't need the SDK or foobar2000 at all: `make test` (Linux,
@@ -985,7 +985,7 @@ checked against it too.
 ### Getting set up
 
 1. Fork and clone the repo, then lay out the sibling SDK directories described under [Prerequisites](#prerequisites) — the project will not build without `pfc/` and `foobar2000/{SDK,helpers,helpers-mac,shared,foobar2000_component_client}` next to it. The CI workflow clones [reupen/foobar2000-sdk-unmodified](https://github.com/reupen/foobar2000-sdk-unmodified) into exactly that layout if you want a reference.
-2. Pick your platform's build path: [macOS](#building-on-macos) (Xcode), [Windows](#building-on-windows) (Visual Studio 2022), or [Linux → Windows cross-compile](#building-on-linux-wine) (clang-cl + Wine, the current primary dev environment).
+2. Pick your platform's build path: [macOS](#building-on-macos) (Xcode), [Windows](#building-on-windows) (Visual Studio 2026), or [Linux → Windows cross-compile](#building-on-linux-wine) (clang-cl + Wine, the current primary dev environment).
 3. Read [`CLAUDE.md`](CLAUDE.md) before touching code — it documents the architecture, the per-platform file map, the design decisions, and a long list of hard-won gotchas (URI parsing traps, dual-mount `NSViewController` rules, CI log handling, etc.). It will save you hours.
 
 ### How the code is laid out

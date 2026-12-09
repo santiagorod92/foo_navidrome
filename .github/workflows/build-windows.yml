@@ -33,7 +33,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: windows-2022
+    runs-on: windows-2025
     strategy:
       fail-fast: true
       matrix:
@@ -141,7 +141,7 @@ jobs:
           msbuild src\platform\win\foo_navidrome.vcxproj `
             /p:Configuration=Release `
             /p:Platform=$env:PLATFORM `
-            /p:PlatformToolset=v143 `
+            /p:PlatformToolset=v145 `
             /p:SolutionDir=$sln `
             /p:OutDir=$out `
             /m /nologo /v:minimal `
@@ -166,7 +166,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $testOut = "$PWD\out\tests\"
           msbuild tests\MediaEnrichmentTests.vcxproj `
-            /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 `
+            /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 `
             /p:OutDir=$testOut `
             /m /nologo /v:minimal "/clp:WarningsOnly;ErrorsOnly;Summary"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
