@@ -1,0 +1,101 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":semanticCommitTypeAll(chore)", "schedule:weekly"],
+  "labels": ["dependencies"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "foobar2000 SDK tag checked out by CI",
+      "managerFilePatterns": ["/^\\.github/.+\\.ya?ml$/"],
+      "matchStrings": ["repository: reupen/foobar2000-sdk-unmodified\\s+ref: (?<currentValue>SDK-\\S+)"],
+      "depNameTemplate": "foobar2000 SDK",
+      "packageNameTemplate": "reupen/foobar2000-sdk-unmodified",
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "regex:^SDK-(?<major>\\d{4})-(?<minor>\\d{2})-(?<patch>\\d{2})(-v(?<build>\\d+))?$"
+    },
+    {
+      "customType": "regex",
+      "description": "semantic-release and plugins installed by the release workflow",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": ["\\s(?<depName>semantic-release|conventional-changelog-[\\w-]+|@semantic-release/[\\w-]+)@(?<currentValue>\\d+)"],
+      "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "xwin used to splat the Windows SDK/CRT",
+      "managerFilePatterns": ["/^\\.github/actions/setup-build/action\\.yml$/"],
+      "matchStrings": ["XWIN_VER=(?<currentValue>\\d+\\.\\d+\\.\\d+)", "-xwin(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "xwin",
+      "packageNameTemplate": "Jake-Shadle/xwin",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "LLVM major installed from apt.llvm.org",
+      "managerFilePatterns": ["/^\\.github/actions/setup-build/action\\.yml$/"],
+      "matchStrings": ["LLVM=(?<currentValue>\\d+)", "\\(LLVM (?<currentValue>\\d+)\\)", "-llvm(?<currentValue>\\d+)-"],
+      "depNameTemplate": "LLVM",
+      "packageNameTemplate": "llvm/llvm-project",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^llvmorg-(?<version>\\d+)\\.1\\.0$",
+      "versioningTemplate": "regex:^(?<major>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Vendored QuickJS-ng",
+      "managerFilePatterns": ["/^third_party/quickjs/VERSION\\.txt$/"],
+      "matchStrings": ["(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "quickjs-ng",
+      "packageNameTemplate": "quickjs-ng/quickjs",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "Vendored miniz",
+      "managerFilePatterns": ["/^third_party/miniz/VERSION\\.txt$/"],
+      "matchStrings": ["miniz (?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "miniz",
+      "packageNameTemplate": "richgel999/miniz",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "Vendored bzip2",
+      "managerFilePatterns": ["/^third_party/bzip2/bzlib_private\\.h$/"],
+      "matchStrings": ["BZ_VERSION\\s+\"(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "bzip2",
+      "packageNameTemplate": "bzip2/bzip2",
+      "datasourceTemplate": "gitlab-tags",
+      "extractVersionTemplate": "^bzip2-(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Vendored Columns UI SDK (upstream commit)",
+      "managerFilePatterns": ["/^third_party/columns_ui-sdk/VERSION$/"],
+      "matchStrings": ["(?<currentDigest>[0-9a-f]{40})"],
+      "depNameTemplate": "columns_ui-sdk",
+      "packageNameTemplate": "https://github.com/reupen/columns_ui-sdk",
+      "currentValueTemplate": "main",
+      "datasourceTemplate": "git-refs"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchDepNames": ["foobar2000 SDK"],
+      "labels": ["dependencies", "sdk"],
+      "prBodyNotes": ["The SDK checkout is shared by foo_navidrome, foo_ui_panels and foo_js_panel: follow CLAUDE.md › Shared conventions › SDK › Bump procedure (copy into the sibling checkout, build every leg of every repo, run every suite) and merge the three PRs in the same round."]
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "matchDepNames": ["semantic-release", "/^conventional-changelog-/", "/^@semantic-release//"],
+      "groupName": "semantic-release"
+    },
+    {
+      "matchFileNames": ["third_party/**"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}
