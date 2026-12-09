@@ -58,6 +58,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: reupen/foobar2000-sdk-unmodified
+          ref: SDK-2026-12-03-v2
           path: _sdk-staging
 
       - name: Move SDK subdirs into the expected sibling layout
