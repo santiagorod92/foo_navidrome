@@ -58,23 +58,23 @@ jobs:
       next_version: ${{ steps.dry_run.outputs.next_version }}
     steps:
       - name: Checkout foo_navidrome
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '26'
 
       - name: Install semantic-release + plugins
         run: |
           npm install --no-save --no-package-lock \
-            semantic-release@22 \
-            conventional-changelog-conventionalcommits@7 \
-            @semantic-release/exec@6 \
-            @semantic-release/github@9
+            semantic-release@26 \
+            conventional-changelog-conventionalcommits@10 \
+            @semantic-release/exec@7 \
+            @semantic-release/github@12
 
       - name: Next version (dry run)
         id: dry_run
@@ -103,14 +103,14 @@ jobs:
         run: find . -mindepth 1 -delete
 
       - name: Checkout foo_navidrome
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           path: foobar2000/foo_navidrome
 
       - name: Checkout foobar2000 SDK bundle
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: reupen/foobar2000-sdk-unmodified
           ref: SDK-2026-12-03-v2
@@ -152,7 +152,7 @@ jobs:
         run: ./scripts/mac-ci-build.sh "${{ needs.version.outputs.next_version }}"
 
       - name: Upload macOS component
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: mac-component
           path: foobar2000/foo_navidrome/foo_navidrome_${{ needs.version.outputs.next_version }}.fb2k-component
@@ -161,7 +161,7 @@ jobs:
 
       - name: Upload xcodebuild log on failure
         if: failure()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: xcodebuild-log
           path: ${{ runner.temp }}/xcodebuild.log
@@ -178,36 +178,36 @@ jobs:
 
     steps:
       - name: Checkout foo_navidrome
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: true
 
       - name: Download the macOS component
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: mac-component
           path: prebuilt/mac
 
       - name: Download the Windows component
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: ${{ needs.build-windows.outputs.artifact-name }}
           path: prebuilt/win
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '26'
 
       - name: Install semantic-release + plugins
         run: |
           npm install --no-save --no-package-lock \
-            semantic-release@22 \
-            conventional-changelog-conventionalcommits@7 \
-            @semantic-release/exec@6 \
-            @semantic-release/github@9
+            semantic-release@26 \
+            conventional-changelog-conventionalcommits@10 \
+            @semantic-release/exec@7 \
+            @semantic-release/github@12
 
       - name: Run semantic-release
         id: semantic_release

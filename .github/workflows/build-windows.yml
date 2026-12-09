@@ -48,14 +48,14 @@ jobs:
 
     steps:
       - name: Checkout foo_navidrome
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.ref }}
           path: foobar2000/foo_navidrome
           fetch-depth: 0
 
       - name: Checkout foobar2000 SDK bundle
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: reupen/foobar2000-sdk-unmodified
           ref: SDK-2026-12-03-v2
@@ -175,7 +175,7 @@ jobs:
 
       - name: Upload msbuild log on failure
         if: failure()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: msbuild-log-${{ matrix.sub }}
           path: ${{ runner.temp }}/msbuild.log
@@ -183,7 +183,7 @@ jobs:
           retention-days: 7
 
       - name: Upload foo_navidrome.dll (${{ matrix.platform }})
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: windows-dll-${{ matrix.sub }}
           path: foobar2000/foo_navidrome/dist/foo_navidrome.dll
@@ -200,13 +200,13 @@ jobs:
 
     steps:
       - name: Checkout foo_navidrome
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.ref }}
           fetch-depth: 0
 
       - name: Download the per-arch DLLs
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: windows-dll-*
           path: dlls
@@ -229,7 +229,7 @@ jobs:
           echo "artifact_name=windows-component" >> "$GITHUB_OUTPUT"
 
       - name: Upload component artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: windows-component
           path: |
