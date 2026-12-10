@@ -111,12 +111,14 @@ anything repo-specific stays in the repo's own sections.
   server's search) and `biography` (`artist_info`), and JS Panel's `navidrome` script object.
   `navidrome_lyrics_api` feeds Panels UI's `lyrics_panel` and JS Panel's `navidrome.GetLyricsAsync`.
 - **Shared source:** foo_js_panel compiles foo_ui_panels' `src/gfx/canvas.h` and its backends
-  (`src/platform/win/gdi_canvas.*`, `src/platform/mac/mac_canvas.*`) and `src/mcp/` from the
-  sibling checkout (`PANELS_UI_SRC`); its CI checks foo_ui_panels out next to it. A change to those
+  (`src/platform/win/gdi_canvas.*`, `src/platform/mac/mac_canvas.*`), `src/mcp/` and the Windows
+  preferences page's dark mode (`src/platform/win/dark_mode.*`) from the sibling checkout (`PANELS_UI_SRC`); its CI checks foo_ui_panels out next to it. A change to those
   files is built in both repos in the same round, and foo_ui_panels is pushed first.
 - **MCP servers:** foo_ui_panels (skins, port 41760+) and foo_js_panel (panel scripts, port 41750+)
   each serve MCP on 127.0.0.1, off by default, a Bearer token on every request, *View › <component>
-  › MCP server*. The SDK-free core is foo_ui_panels' `src/mcp/` (`pui::mcp`: JSON, HTTP, JSON-RPC,
+  › MCP server* and the Preferences page's MCP tab (token masked behind an eye button, *Copy command*
+  per client from `client_setups`: Claude Code, Codex, Gemini CLI, Cursor, VS Code, Claude Desktop).
+  The SDK-free core is foo_ui_panels' `src/mcp/` (`pui::mcp`: JSON, HTTP, JSON-RPC,
   listener, PNG, `on_thread`, the file tools with per-component roots, check and after-write hooks),
   tested in foo_ui_panels' `tests/test_mcp.cpp`; each component only adds its tools and lifecycle.
   `scripts/mcp-check.sh` (curl) in each repo drives every tool in a real foobar2000.
