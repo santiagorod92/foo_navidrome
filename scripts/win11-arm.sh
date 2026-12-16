@@ -74,7 +74,7 @@ Env: WIN11_ARM_DIR (default ~/.local/share/foo_navidrome-win11-arm), WIN11_ARM_V
      dockur's VERSION for prepare, e.g. 11l = LTSC 2024, build 26100 like 24H2; give each
      version its own WIN11_ARM_DIR, one VM runs at a time), WIN11_ARM_CPUS (6),
      WIN11_ARM_MEMORY (6G), WIN11_ARM_AUDIO (coreaudio, or none: the QEMU audio backend up
-     starts with), WIN11_ARM_DISK (64G), FB2K_VERSION (2.26.1),
+     starts with), WIN11_ARM_DISK (64G), FB2K_VERSION (2.26.4),
      FB2K_ARCH (arm64ec | x86: which foobar2000 install deploy/fb2k/cfg/seed use),
      SEED_CONFIG (~/Library/foobar2000-v2/config.sqlite). Files go in and out with scp over ssh.
 USAGE
@@ -97,7 +97,7 @@ MONITOR="$DIR/monitor.sock"
 LOG="$DIR/qemu.log"
 PREP=foo_navidrome-win11-arm-prepare
 PREP_VOL=foo_navidrome-win11-arm-prepare
-FB2K_VERSION="${FB2K_VERSION:-2.26.1}"
+FB2K_VERSION="${FB2K_VERSION:-2.26.4}"
 SSH_OPTS=(-p "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
 URL="http://127.0.0.1:$WEB_PORT/vnc.html?host=127.0.0.1&port=$WS_PORT&path=&autoconnect=1&resize=scale&reconnect=1"
 
@@ -389,14 +389,19 @@ test_tracks() {
 provision() {
   install_key
   gps "if (-not (Get-NetFirewallRule -Name $FB2K_FIREWALL -ErrorAction SilentlyContinue)) { New-NetFirewallRule -Name $FB2K_FIREWALL -DisplayName 'foobar2000 ($FB2K_ARCH)' -Program '$FB2K_EXE' -Action Allow -Profile Any | Out-Null }"
-  if gps "Test-Path '$FB2K_EXE'" | grep True >/dev/null; then echo "foobar2000 ($FB2K_ARCH) already installed"; test_tracks; return; fi
-  local exe="$FB2K_INSTALLER" args="'/S'"
-  [ "$FB2K_ARCH" = x86 ] && args="'/S','/D=$FB2K_X86_DIR'"
+  local have; have="$(gps "if (Test-Path '$FB2K_EXE') { (Get-Item '$FB2K_EXE').VersionInfo.ProductVersion }" | tr -d '\r')"
+  case "$have" in
+    "$FB2K_VERSION" | "$FB2K_VERSION".*) echo "foobar2000 $have ($FB2K_ARCH) already installed"; test_tracks; return ;;
+    "") ;;
+    *) echo "==> foobar2000 $have ($FB2K_ARCH) in the guest, upgrading to $FB2K_VERSION"; fb2k stop ;;
+  esac
+  local exe="$FB2K_INSTALLER" args="'/S','/D=${FB2K_EXE%\\*}'"
   [ -f "$DIR/$exe" ] || curl -fL -o "$DIR/$exe" "https://www.foobar2000.org/downloads/$exe"
   echo "==> installing foobar2000 $FB2K_VERSION ($FB2K_ARCH) in the guest"
   gscp "$DIR/$exe" "tester@127.0.0.1:$exe"
   gps "Start-Process -Wait -FilePath .\\$exe -ArgumentList $args; for (\$i=0; \$i -lt 60 -and -not (Test-Path '$FB2K_EXE'); \$i++) { Start-Sleep 1 }; Start-Sleep 2; Remove-Item .\\$exe -ErrorAction SilentlyContinue"
-  gps "Test-Path '$FB2K_EXE'" | grep True >/dev/null || { echo "foobar2000 install failed" >&2; exit 1; }
+  have="$(gps "if (Test-Path '$FB2K_EXE') { (Get-Item '$FB2K_EXE').VersionInfo.ProductVersion }" | tr -d '\r')"
+  case "$have" in "$FB2K_VERSION" | "$FB2K_VERSION".*) ;; *) echo "foobar2000 install failed (guest has '$have')" >&2; exit 1 ;; esac
   if [ "$FB2K_ARCH" = x86 ]; then
     fb2k stop
     gps "New-Item -ItemType File -Force '$FB2K_X86_DIR\\portable_mode_enabled' | Out-Null; New-Item -ItemType Directory -Force '$FB2K_PROFILE' | Out-Null; if (Test-Path \$env:APPDATA\\foobar2000-v2) { Get-ChildItem \$env:APPDATA\\foobar2000-v2 | Where-Object { \$_.Name -notlike 'user-components*' -and \$_.Name -ne 'crash reports' } | Copy-Item -Recurse -Force -Destination '$FB2K_PROFILE' }"
