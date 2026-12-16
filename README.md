@@ -70,7 +70,7 @@ inside foobar2000, no Python or command line.
 - **Lyrics on Windows** in a native **Navidrome Lyrics** panel (Default UI and Columns UI), or through [ESLyric](https://github.com/ESLyric/release) — see [Lyrics (Windows)](#lyrics-windows)
 - **Lyrics on macOS** in a native **Navidrome Lyrics** layout panel — see [Lyrics (macOS)](#lyrics-macos)
 - **Lyrics in any player that reads tags** — a track can carry `%syncedlyrics%`/`%lyrics%`, so any player that renders lyrics from a track's metadata shows them too — see [Lyrics in any player that reads tags](#lyrics-in-any-player-that-reads-tags)
-- **Your server as a Media Library folder (macOS)**: since foobar2000 2.26.4, *Add Network Location…* takes a `navidrome://` URL, so the server's songs join the native Media Library (Album List, search, autoplaylists) as *Album artist › Album › Track* — see [Navidrome in the Media Library (macOS)](#navidrome-in-the-media-library-macos)
+- **Your server as a Media Library folder**: since foobar2000 2.26.4 (Windows and macOS), the Media Library's network location dialog takes a `navidrome://` URL, so the server's songs join the native Media Library (Album List, search, autoplaylists) as *Album artist › Album › Track* — see [Navidrome in the Media Library](#navidrome-in-the-media-library)
 - **Works with [JS Panel](https://github.com/santiagorod92/foo_js_panel)**: scripts see your server's tracks next to the Media Library (`fb.GetLibraryItems()`), get an artist's biography and image (`navidrome.GetArtistInfoAsync`) and search the server (`navidrome.SearchAsync`), which JS Panel's Eole conversion uses for its library views and artist photos
 - **Instant Mix** from any playlist track (right-click › Navidrome › Instant Mix) or any song, album or artist in the browser — plays similar songs in a dedicated *Instant Mix* playlist — plus **AudioMuse-AI** Text Search, Instant Playlist, Song Alchemy and Smart Fade — see [Instant Mix and AudioMuse-AI](#instant-mix-and-audiomuse-ai)
 
@@ -120,20 +120,19 @@ The text comes from Navidrome's `getLyricsBySongId.view`, the same source the pa
 
 A `navidrome://` track has no file of its own, so its info is built when it is opened for playback. **Preferences › Tools › Navidrome › Add Navidrome lyrics to the track's metadata** is off by default: turn it on and a track's lyrics are attached to its metadata when it starts playing. The lyrics of the next track are fetched while the current one plays; a track started by hand whose lyrics aren't known yet waits up to a second for them. If the server doesn't answer, foo_navidrome stops waiting for a minute so playback isn't slowed down. The lyrics stay in the track's info until it's played again with the switch off. Nothing is written to your audio files.
 
-## Navidrome in the Media Library (macOS)
+## Navidrome in the Media Library
 
-foobar2000 2.26.4 lets *Add Network Location…* take the URL of a component's own network filesystem ([asked for on Hydrogenaudio](https://hydrogenaudio.org/index.php/topic,130284.0.html)), and foo_navidrome provides one for `navidrome://`. The server's songs then become part of foobar2000's own Media Library, like a local music folder: Album List, the library search, autoplaylists and anything else that reads the library sees them.
+foobar2000 2.26.4, on Windows and macOS, lets the Media Library's network location dialog take the URL of a component's own network filesystem ([asked for on Hydrogenaudio](https://hydrogenaudio.org/index.php/topic,130284.0.html)), and foo_navidrome provides one for `navidrome://`. The server's songs then become part of foobar2000's own Media Library, like a local music folder: Album List, the library search, autoplaylists and anything else that reads the library sees them.
 
-1. **Preferences › Media Library › Music Folders**, the **⋯** button › **Add Network Location…**
-2. URL: `navidrome://` followed by any name, e.g. `navidrome://navidrome.example.local`. The name is only a label: the songs always come from the server set in *Preferences › Tools › Navidrome*, and the user name and password fields of that dialog aren't used.
+1. **Preferences › Media Library**: on Windows the **+ Network** button beside *Music folders*; on macOS *Music Folders*, the **⋯** button › **Add Network Location…**
+2. Address: `navidrome://` followed by any name, e.g. `navidrome://navidrome.example.local`. The name is only a label: the songs always come from the server set in *Preferences › Tools › Navidrome*, and the user name and password fields of that dialog aren't used.
 3. **Add**. foobar2000 scans the folder: one request per 500 songs, then each song's tags are read from foo_navidrome's own data, without downloading anything.
 
 The folder is laid out as *Album artist / Album / `01. Title.flac`* (a second disc's tracks as `2-01. …`), so Album List's *by folder structure* view reads like a local collection. Playing, rating, lyrics and scrobbling work as for any Navidrome track. foo_navidrome keeps the list behind those names in `foo_navidrome-library.tsv` in the foobar2000 profile, so the library survives a restart without asking the server.
 
-- **Refresh by hand.** foobar2000 doesn't watch a network folder: after adding or removing music on the server, select the folder in *Music Folders* and use **⋯ › Rescan** (or Navidrome's own **Rescan** first, if the server hasn't scanned yet).
+- **Refresh by hand.** foobar2000 doesn't watch a network folder: after adding or removing music on the server, use *Library › Rescan folders* on Windows, or select the folder in *Music Folders* and use **⋯ › Rescan** on macOS (and Navidrome's own **Rescan** first, if the server hasn't scanned yet). The first scan of a large library takes a minute or two before Album List shows it.
 - **One Navidrome folder.** Adding a second `navidrome://` folder with another name would list the same server again, so each scan keeps only the folder scanned last; remove the old one from the list.
 - **One source of truth.** Once the Media Library has the Navidrome folder, [Panels UI](https://github.com/santiagorod92/foo_ui_panels) and [JS Panel](https://github.com/santiagorod92/foo_js_panel) take the server's songs from it and stop adding the server's list on their own, so every song shows up once. The Navidrome Browser, Instant Mix, the biography and the lyrics panels keep talking to the server.
-- **Windows:** foobar2000 for Windows has no *Add Network Location…* dialog, so this is macOS only for now.
 
 ## Instant Mix and AudioMuse-AI
 
