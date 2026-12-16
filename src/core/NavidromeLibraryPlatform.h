@@ -10,6 +10,8 @@ namespace navidrome {
 
 SubsonicCore& libraryCore();
 
+std::string songSnapshotFile();
+
 IBrowserClient& libraryClient();
 
 void showBrowserWindow();

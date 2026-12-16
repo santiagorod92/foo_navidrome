@@ -149,6 +149,7 @@ struct Lyrics {
 struct ScanStatus {
     bool scanning = false;
     long long count = 0;
+    std::string lastScan;
 };
 
 struct PendingScrobble {

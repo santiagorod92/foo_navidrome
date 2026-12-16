@@ -11,6 +11,7 @@
 
 #include "SubsonicCore.h"
 #include "NavidromeDebugLog.h"
+#include "SongSnapshot.h"
 
 #include <algorithm>
 #include <chrono>
@@ -130,10 +131,20 @@ std::string SubsonicCore::coverArtURL(const std::string& id, int size) const {
 }
 
 std::string SubsonicCore::httpGet(const std::string& url, std::string& outError) {
+    m_lastError = Error{};
+    HttpResult res = getWithRetry(url);
+    m_lastError = res.error;
+    if (!res.error.ok()) {
+        outError = res.error.message;
+        return {};
+    }
+    return res.body;
+}
+
+HttpResult SubsonicCore::getWithRetry(const std::string& url) {
     const std::string safeUrl = dbg::scrubAuth(url);
     NAVIDROME_TIMER("HTTP", "GET " + safeUrl);
     NAVIDROME_LOG("HTTP", "GET " + safeUrl);
-    m_lastError = Error{};
 
     HttpResult res;
     for (int attempt = 1; attempt <= retry::kMaxAttempts; ++attempt) {
@@ -146,16 +157,14 @@ std::string SubsonicCore::httpGet(const std::string& url, std::string& outError)
         m_http.sleepMs(backoff);
     }
 
-    m_lastError = res.error;
     if (!res.error.ok()) {
-        outError = res.error.message;
         NAVIDROME_ERR("HTTP", std::string(res.error.kindName()) + ": " + res.error.message +
                       "  (" + safeUrl + ")");
         if (res.error.kind == ErrorKind::Auth) m_http.onAuthRejected();
-        return {};
+        return res;
     }
     NAVIDROME_LOG("HTTP", "200 OK  " + std::to_string(res.body.size()) + " bytes");
-    return res.body;
+    return res;
 }
 
 json::Value SubsonicCore::checkResponse(const std::string& body, std::string& outError) {
@@ -659,16 +668,40 @@ std::vector<Song> SubsonicCore::getRandomSongs(int count, std::string& outError)
     return merged;
 }
 
-std::vector<Song> SubsonicCore::getAllSongs(std::string& outError, int pageSize) {
+std::vector<Song> SubsonicCore::getAllSongs(std::string& outError, int pageSize, long long expected,
+                                            std::vector<std::string>* pages) {
+    auto pageURL = [&](const std::string& folderId, int offset) {
+        const std::string params = "query=&artistCount=0&albumCount=0&songCount=" +
+                                   std::to_string(pageSize) +
+                                   "&songOffset=" + std::to_string(offset);
+        return buildURL("search3.view", appendMusicFolderParam(params, folderId));
+    };
     auto fetch = [&](const std::string& folderId) -> std::vector<Song> {
+        std::vector<HttpResult> ahead;
+        if (folderId.empty() && expected > pageSize) {
+            const int count = static_cast<int>((expected + pageSize - 1) / pageSize);
+            ahead.resize(count);
+            for (int start = 0; start < count; start += kParallelPages) {
+                std::vector<std::thread> workers;
+                for (int i = start; i < (std::min)(count, start + kParallelPages); ++i)
+                    workers.emplace_back([&, i] { ahead[i] = getWithRetry(pageURL(folderId, i * pageSize)); });
+                for (auto& w : workers) w.join();
+            }
+        }
         std::vector<Song> result;
         std::unordered_set<std::string> seen;
-        for (int offset = 0;; offset += pageSize) {
-            const std::string params = "query=&artistCount=0&albumCount=0&songCount=" +
-                                       std::to_string(pageSize) +
-                                       "&songOffset=" + std::to_string(offset);
-            std::string body = httpGet(
-                buildURL("search3.view", appendMusicFolderParam(params, folderId)), outError);
+        for (int offset = 0, page = 0;; offset += pageSize, ++page) {
+            std::string body;
+            if (page < static_cast<int>(ahead.size())) {
+                m_lastError = ahead[page].error;
+                if (!ahead[page].error.ok()) {
+                    outError = ahead[page].error.message;
+                    return {};
+                }
+                body = std::move(ahead[page].body);
+            } else {
+                body = httpGet(pageURL(folderId, offset), outError);
+            }
             if (body.empty()) return {};
             auto root = checkResponse(body, outError);
             if (root.isNull()) return {};
@@ -682,6 +715,7 @@ std::vector<Song> SubsonicCore::getAllSongs(std::string& outError, int pageSize)
                 anyNew = true;
                 result.push_back(std::move(so));
             }
+            if (pages) pages->push_back(std::move(body));
             if (pageCount < pageSize) break;
             if (!anyNew) {
                 NAVIDROME_WARN("API", "getAllSongs: server repeated a page at offset " +
@@ -697,6 +731,53 @@ std::vector<Song> SubsonicCore::getAllSongs(std::string& outError, int pageSize)
                                    [](const Song& s) { return s.id; });
     if (!outError.empty()) return {};
     NAVIDROME_LOG("API", "getAllSongs: " + std::to_string(songs.size()) + " songs");
+    return songs;
+}
+
+std::vector<Song> SubsonicCore::songsFromPages(const std::vector<std::string>& pages, std::string& outError) {
+    std::vector<Song> songs;
+    std::unordered_set<std::string> seen;
+    for (const auto& body : pages) {
+        auto root = checkResponse(body, outError);
+        if (root.isNull()) return {};
+        for (auto* s : root["searchResult3"]["song"].items()) {
+            Song so = parseSong(*s);
+            if (!so.id.empty() && !seen.insert(so.id).second) continue;
+            songs.push_back(std::move(so));
+        }
+    }
+    return songs;
+}
+
+std::string SubsonicCore::songSnapshotKey() const {
+    const SubsonicSettings s = m_settings.load();
+    return s.serverUrl + "|" + s.username + "|" + (s.libraryFilter ? s.libraryIdsCsv : std::string("*")) + "|" +
+           std::to_string(kAllSongsPageSize);
+}
+
+std::vector<Song> SubsonicCore::getAllSongsCached(const std::string& snapshotFile, bool useSnapshot,
+                                                  bool& fromSnapshot, std::string& outError) {
+    fromSnapshot = false;
+    std::string statusError;
+    const ScanStatus status = getScanStatus(statusError);
+    const std::string stamp = statusError.empty() && !status.scanning && !status.lastScan.empty()
+        ? status.lastScan + "|" + std::to_string(status.count) : std::string();
+    const std::string key = songSnapshotKey();
+    SongSnapshot snapshot;
+    if (useSnapshot && !stamp.empty() && readSongSnapshot(snapshotFile, snapshot) && snapshot.key == key &&
+        snapshot.stamp == stamp) {
+        std::string parseError;
+        auto songs = songsFromPages(snapshot.pages, parseError);
+        if (parseError.empty() && !songs.empty()) {
+            fromSnapshot = true;
+            NAVIDROME_LOG("API", "getAllSongs: " + std::to_string(songs.size()) + " songs from the snapshot of " +
+                          status.lastScan);
+            return songs;
+        }
+    }
+    std::vector<std::string> pages;
+    auto songs = getAllSongs(outError, kAllSongsPageSize, statusError.empty() ? status.count : 0, &pages);
+    if (outError.empty() && !stamp.empty()) writeSongSnapshot(snapshotFile, { key, stamp, std::move(pages) });
     return songs;
 }
 

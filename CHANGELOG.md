@@ -1,3 +1,12 @@
+## [1.50.1](https://github.com/santiagorod92/foo_navidrome/compare/v1.50.0...v1.50.1) (2026-12-16)
+
+### Changed
+- **The server's song list loads much faster.** foo_navidrome keeps the last list it read
+  (`foo_navidrome-songs.snapshot` in the profile) and uses it at once while the server hasn't scanned
+  since, refreshing play counts and ratings in the background. When the list has to be read again, its
+  pages are asked for four at a time instead of one after the other. JS Panel's `fb.GetLibraryItems()`
+  and Web UI templates (Gatefold) get the server's songs in a fraction of the time.
+
 ## [1.50.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.49.1...v1.50.0) (2026-12-16)
 
 ### Added

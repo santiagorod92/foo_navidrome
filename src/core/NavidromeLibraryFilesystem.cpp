@@ -53,7 +53,8 @@ void rebuildRoot(const std::string& root, abort_callback& abort) {
     }
     NAVIDROME_LOG("Library", "folder listing: " + root);
     std::string err;
-    const auto songs = navidrome::libraryClient().getAllSongs(err);
+    bool fromSnapshot = false;
+    const auto songs = navidrome::libraryCore().getAllSongsCached(navidrome::songSnapshotFile(), false, fromSnapshot, err);
     abort.check();
     if (!err.empty()) {
         NAVIDROME_WARN("Library", "folder listing failed: " + err);

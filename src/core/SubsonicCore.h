@@ -71,8 +71,12 @@ public:
     std::vector<Song>  getSongsForGenre(const std::string& genre, int count, std::string& outError);
     std::vector<Song>  getSimilarSongs(const std::string& itemId, int count, std::string& outError);
     std::vector<Song>  getRandomSongs(int count, std::string& outError);
-    std::vector<Song>  getAllSongs(std::string& outError, int pageSize = kAllSongsPageSize);
+    std::vector<Song>  getAllSongs(std::string& outError, int pageSize = kAllSongsPageSize, long long expected = 0,
+                                   std::vector<std::string>* pages = nullptr);
+    std::vector<Song>  getAllSongsCached(const std::string& snapshotFile, bool useSnapshot, bool& fromSnapshot,
+                                         std::string& outError);
     static constexpr int kAllSongsPageSize = 500;
+    static constexpr int kParallelPages = 4;
     ArtistInfo         getArtistInfo(const std::string& artistId, std::string& outError);
     AlbumInfo          getAlbumInfo(const std::string& albumId, std::string& outError);
     std::vector<Song>  getTopSongs(const std::string& artistName, int count, std::string& outError);
@@ -138,6 +142,9 @@ public:
 
 private:
     std::string httpGet(const std::string& url, std::string& outError);
+    HttpResult  getWithRetry(const std::string& url);
+    std::vector<Song> songsFromPages(const std::vector<std::string>& pages, std::string& outError);
+    std::string songSnapshotKey() const;
     json::Value checkResponse(const std::string& body, std::string& outError);
     std::vector<Artist> fetchArtistsForFolder(const std::string& folderId, std::string& outError);
 

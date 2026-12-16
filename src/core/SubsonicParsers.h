@@ -569,6 +569,7 @@ inline ScanStatus parseScanStatus(const json::Value& inner) {
     if (!items.empty()) {
         st.scanning = (*items[0])["scanning"].asBool();
         st.count    = jLong(*items[0], "count");
+        st.lastScan = (*items[0])["lastScan"].asString();
     }
     return st;
 }

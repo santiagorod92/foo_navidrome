@@ -1,5 +1,10 @@
 #include "TestHarness.h"
 #include "../src/core/SubsonicCore.h"
+#include "../src/core/SongSnapshot.h"
+
+#include <cstdlib>
+#include <filesystem>
+#include <mutex>
 
 #include <string>
 #include <vector>
@@ -295,5 +300,92 @@ TEST_CASE(testRunLibraryScan) {
     check(navidrome::scanProgressText(7) == "Scanning… 7 processed", "scan progress text");
     check(navidrome::scanCompleteText(9) == "Scan complete — 9 items", "scan complete text");
     check(navidrome::scanFailedText("") == "Scan failed: unknown error", "scan failure without a message");
+}
+
+struct LibraryTransport : navidrome::IHttpTransport {
+    std::mutex lock;
+    std::vector<std::string> urls;
+    int songs = 0;
+    std::string lastScan = "2026-12-14T12:42:32Z";
+
+    navidrome::HttpResult getOnce(const std::string& url) override {
+        std::lock_guard<std::mutex> g(lock);
+        urls.push_back(url);
+        navidrome::HttpResult r;
+        if (url.find("getScanStatus.view") != std::string::npos) {
+            r.body = R"({"subsonic-response":{"status":"ok","scanStatus":{"scanning":false,"count":)" +
+                     std::to_string(songs) + R"(,"lastScan":")" + lastScan + R"("}}})";
+            return r;
+        }
+        const std::size_t at = url.find("songOffset=");
+        const int offset = at == std::string::npos ? 0 : std::atoi(url.c_str() + at + 11);
+        const std::size_t c = url.find("songCount=");
+        const int count = c == std::string::npos ? 500 : std::atoi(url.c_str() + c + 10);
+        std::string list;
+        for (int i = offset; i < (std::min)(songs, offset + count); ++i)
+            list += std::string(list.empty() ? "" : ",") + R"({"id":"s)" + std::to_string(i) + R"(","title":"T"})";
+        r.body = R"({"subsonic-response":{"status":"ok","searchResult3":{"song":[)" + list + "]}}}";
+        return r;
+    }
+    void sleepMs(int) override {}
+    int  jitterMs() override { return 0; }
+    int searches() {
+        int n = 0;
+        for (const auto& u : urls) n += u.find("search3.view") != std::string::npos;
+        return n;
+    }
+};
+
+TEST_CASE(testAllSongsParallelAndSnapshot) {
+    {
+        LibraryTransport tx; tx.songs = 11;
+        FakeSettings cfg; cfg.s = basicSettings();
+        navidrome::SubsonicCore core(tx, cfg);
+        std::string err;
+        auto songs = core.getAllSongs(err, 2, 11);
+        check(err.empty() && songs.size() == 11 && songs.front().id == "s0" && songs.back().id == "s10",
+              "pages fetched ahead in parallel come back complete and in order");
+        check(tx.searches() == 6, "an exact count asks for each page once");
+        LibraryTransport grown; grown.songs = 9;
+        navidrome::SubsonicCore more(grown, cfg);
+        err.clear();
+        check(more.getAllSongs(err, 2, 4).size() == 9 && err.empty(),
+              "a library larger than the count is still read to its end");
+    }
+    const auto file = (std::filesystem::temp_directory_path() / "foo_navidrome_song_snapshot_test.txt").string();
+    std::error_code ec;
+    std::filesystem::remove(file, ec);
+    {
+        LibraryTransport tx; tx.songs = 3;
+        FakeSettings cfg; cfg.s = basicSettings();
+        navidrome::SubsonicCore core(tx, cfg);
+        std::string err;
+        bool cached = true;
+        auto first = core.getAllSongsCached(file, true, cached, err);
+        check(err.empty() && first.size() == 3 && !cached && tx.searches() == 1, "the first listing asks the server");
+        auto again = core.getAllSongsCached(file, true, cached, err);
+        check(err.empty() && again.size() == 3 && cached && tx.searches() == 1,
+              "an unchanged scan is answered from the snapshot");
+        core.getAllSongsCached(file, false, cached, err);
+        check(!cached && tx.searches() == 2, "a refresh asks the server even with a snapshot");
+        tx.lastScan = "2026-12-15T00:00:00Z";
+        tx.songs = 4;
+        auto rescanned = core.getAllSongsCached(file, true, cached, err);
+        check(!cached && rescanned.size() == 4, "a new scan makes the snapshot stale");
+        FakeSettings other; other.s = basicSettings(); other.s.username = "someone";
+        navidrome::SubsonicCore otherCore(tx, other);
+        otherCore.getAllSongsCached(file, true, cached, err);
+        check(!cached, "another user never reads this user's snapshot");
+    }
+    {
+        navidrome::SongSnapshot snap{ "k", "st", { "abc", std::string("d\ne") } };
+        check(navidrome::writeSongSnapshot(file, snap), "a snapshot is written");
+        navidrome::SongSnapshot back;
+        check(navidrome::readSongSnapshot(file, back) && back.pages.size() == 2 && back.pages[1] == "d\ne" &&
+              back.key == "k" && back.stamp == "st", "a snapshot reads back page by page");
+        std::filesystem::resize_file(file, std::filesystem::file_size(file) - 1, ec);
+        check(!navidrome::readSongSnapshot(file, back), "a truncated snapshot is refused");
+    }
+    std::filesystem::remove(file, ec);
 }
 }

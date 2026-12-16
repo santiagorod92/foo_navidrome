@@ -112,7 +112,9 @@ public:
             return false;
         }
         std::string err;
-        const auto songs = navidrome::libraryClient().getAllSongs(err);
+        bool fromSnapshot = false;
+        const std::string snapshot = navidrome::songSnapshotFile();
+        const auto songs = navidrome::libraryCore().getAllSongsCached(snapshot, true, fromSnapshot, err);
         abort.check();
         if (!err.empty()) {
             errorOut = err.c_str();
@@ -128,8 +130,27 @@ public:
             ++count;
         }
         fb2k::inMainThread([hints]() { hints->on_done(); });
-        NAVIDROME_LOG("Library", "list_tracks: " + std::to_string(count) + " tracks");
+        NAVIDROME_LOG("Library", "list_tracks: " + std::to_string(count) + " tracks" +
+                      (fromSnapshot ? " from the snapshot, refreshing in the background" : ""));
+        if (fromSnapshot) std::thread([snapshot] { refresh_track_info(snapshot); }).detach();
         return true;
+    }
+
+    static void refresh_track_info(const std::string& snapshot) {
+        std::string err;
+        bool fromSnapshot = false;
+        const auto songs = navidrome::libraryCore().getAllSongsCached(snapshot, false, fromSnapshot, err);
+        if (!err.empty()) {
+            NAVIDROME_WARN("Library", "list_tracks: background refresh failed: " + err);
+            return;
+        }
+        auto hints = metadb_io_v2::get()->create_hint_list();
+        for (const auto& s : songs) {
+            metadb_handle_ptr handle;
+            track_handle(s, hints, handle);
+        }
+        fb2k::inMainThread([hints]() { hints->on_done(); });
+        NAVIDROME_LOG("Library", "list_tracks: refreshed " + std::to_string(songs.size()) + " tracks");
     }
 
     bool artist_info(const char* artistName, navidrome::artist_info_sink& sink, abort_callback& abort,
@@ -263,6 +284,13 @@ private:
 };
 
 static service_factory_single_t<navidrome_library_api_impl> g_navidrome_library_api_factory;
+}
+
+std::string navidrome::songSnapshotFile() {
+    return filesystem::g_get_native_path(core_api::pathInProfile("foo_navidrome-songs.snapshot")).c_str();
+}
+
+namespace {
 
 class navidrome_lyrics_api_impl : public navidrome::navidrome_lyrics_api {
 public:
