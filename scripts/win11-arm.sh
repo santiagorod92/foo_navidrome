@@ -22,7 +22,9 @@ once, by prepare, to download Windows and build its unattended setup.
   provision  one-time, after the install: put your ssh key in the guest and
            install foobar2000 (ARM build, FB2K_VERSION) silently. FB2K_ARCH=x86
            installs the 32-bit build too, portable in C:\fb2k-x86 (its own profile,
-           seeded from the ARM one), for x86 DLLs (run the ARM provision first)
+           seeded from the ARM one), for x86 DLLs (run the ARM provision first).
+           Both put two silent tracks (C:\Users\tester\Music\fb2k-test) in the
+           default playlist once, as terminal-mac's provision does
   deploy   copy build-win-mac/foo_navidrome.dll (or DLL) into the guest profile's
            user-components-arm64ec/<DLL name> (FB2K_ARCH=x86: the portable
            install's user-components/<DLL name>) and restart foobar2000 in the
@@ -362,10 +364,32 @@ fb2k() {
   esac
 }
 
+TEST_TRACKS='C:\Users\tester\Music\fb2k-test'
+
+silence_wav() {
+  printf 'RIFF\x24\x3e\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x40\x1f\x00\x00\x80\x3e\x00\x00\x02\x00\x10\x00data\x00\x3e\x00\x00'
+  head -c 15872 /dev/zero
+}
+
+test_tracks() {
+  local marker="$FB2K_PROFILE\fbnd-test-tracks" tmp n
+  if gps "Test-Path \"$marker\"" | grep True >/dev/null; then echo "test tracks already in the default playlist ($FB2K_ARCH)"; return 0; fi
+  gps "New-Item -ItemType Directory -Force '$TEST_TRACKS' | Out-Null"
+  tmp="$(mktemp)"
+  for n in 1 2; do silence_wav > "$tmp"; gscp "$tmp" "tester@127.0.0.1:Music/fb2k-test/silence-$n.wav"; done
+  rm -f "$tmp"
+  fb2k stop
+  fb2k start; sleep 5
+  in_session "$FB2K_EXE" "/add $TEST_TRACKS\silence-1.wav $TEST_TRACKS\silence-2.wav"; sleep 4
+  fb2k stop
+  gps "New-Item -ItemType File -Force \"$marker\" | Out-Null"
+  echo "two silent tracks in the default playlist ($TEST_TRACKS, $FB2K_ARCH)"
+}
+
 provision() {
   install_key
   gps "if (-not (Get-NetFirewallRule -Name $FB2K_FIREWALL -ErrorAction SilentlyContinue)) { New-NetFirewallRule -Name $FB2K_FIREWALL -DisplayName 'foobar2000 ($FB2K_ARCH)' -Program '$FB2K_EXE' -Action Allow -Profile Any | Out-Null }"
-  if gps "Test-Path '$FB2K_EXE'" | grep True >/dev/null; then echo "foobar2000 ($FB2K_ARCH) already installed"; return; fi
+  if gps "Test-Path '$FB2K_EXE'" | grep True >/dev/null; then echo "foobar2000 ($FB2K_ARCH) already installed"; test_tracks; return; fi
   local exe="$FB2K_INSTALLER" args="'/S'"
   [ "$FB2K_ARCH" = x86 ] && args="'/S','/D=$FB2K_X86_DIR'"
   [ -f "$DIR/$exe" ] || curl -fL -o "$DIR/$exe" "https://www.foobar2000.org/downloads/$exe"
@@ -379,6 +403,7 @@ provision() {
     echo "portable profile in $FB2K_PROFILE (seeded from the ARM install's profile)"
   fi
   echo "foobar2000 ($FB2K_ARCH) installed"
+  test_tracks
 }
 
 deploy() {
