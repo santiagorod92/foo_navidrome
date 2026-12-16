@@ -126,6 +126,7 @@ public:
             folder = navidrome::libraryRoot(p);
             rebuildRoot(folder, abort);
         } else if (index().kind(p) != navidrome::LibraryIndex::Kind::Folder) {
+            NAVIDROME_LOG("Library", "list: not a library folder: " + p);
             if (mode & listMode::notFoundAsBlank) return;
             throw exception_io_not_found();
         }
@@ -141,7 +142,10 @@ public:
     void open(service_ptr_t<file>& out, const char* path, t_open_mode mode, abort_callback&) override {
         if (mode != open_mode_read) throw exception_io_denied();
         const std::string uri = navidrome::plainTrackURI(path ? path : "");
-        if (uri.empty()) throw exception_io_not_found();
+        if (uri.empty()) {
+            NAVIDROME_LOG("Library", std::string("open: unknown path ") + (path ? path : ""));
+            throw exception_io_not_found();
+        }
         out = fb2k::service_new<navidrome_track_placeholder>(trackStats(uri));
     }
 
@@ -158,6 +162,7 @@ private:
         const std::string uri = navidrome::plainTrackURI(p);
         if (!uri.empty()) { out = trackStats(uri); return true; }
         if (index().kind(p) == navidrome::LibraryIndex::Kind::Folder) { out = folderStats(); return true; }
+        NAVIDROME_LOG("Library", "stats: unknown path " + p);
         return false;
     }
 };
