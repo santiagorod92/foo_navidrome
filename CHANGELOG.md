@@ -1,3 +1,20 @@
+## [1.50.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.49.1...v1.50.0) (2026-12-16)
+
+### Added
+- **macOS: your server as a Media Library folder.** foobar2000 2.26.4 lets *Preferences › Media
+  Library › Music Folders › ⋯ › Add Network Location…* take a component's own URL, and foo_navidrome
+  now answers for `navidrome://`: add `navidrome://` followed by any name (e.g.
+  `navidrome://navidrome.example.local`) and the server's songs become part of foobar2000's own
+  Media Library, so Album List, the library search and autoplaylists see them. The name is only a
+  label: the songs come from the server set in *Preferences › Tools › Navidrome*, and the dialog's
+  user name and password aren't used. The folder is laid out as *Album artist / Album /
+  `01. Title.flac`*, and nothing is downloaded while foobar2000 scans it. foobar2000 doesn't watch
+  network folders, so use *Rescan* on the folder after the server's music changes. Keep a single
+  `navidrome://` folder. With Panels UI and JS Panel installed, once the folder is there they take
+  the server's songs from the Media Library and stop adding them on their own, so every song shows
+  up once. Windows foobar2000 has no such dialog, so this is macOS only. See
+  [Navidrome in the Media Library (macOS)](https://github.com/santiagorod92/foo_navidrome#navidrome-in-the-media-library-macos).
+
 ## [1.49.1](https://github.com/santiagorod92/foo_navidrome/compare/v1.49.0...v1.49.1) (2026-12-05)
 
 ### Fixed
