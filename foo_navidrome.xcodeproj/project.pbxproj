@@ -16,6 +16,7 @@
 		FE0BAD240000000000000001 /* NavidromePreferencesController.mm in Sources */ = {isa = PBXBuildFile; fileRef = FE0BAD0A0000000000000001 /* NavidromePreferencesController.mm */; };
 		FE0BAD250000000000000001 /* NSView+embed.m in Sources */ = {isa = PBXBuildFile; fileRef = FE0BAD0C0000000000000001 /* NSView+embed.m */; };
 		FE0BAD260000000000000001 /* NavidromeArtExtractor.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BAD0E0000000000000001 /* NavidromeArtExtractor.cpp */; };
+		FE0BADE10000000000000001 /* NavidromeLibraryFilesystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADE00000000000000001 /* NavidromeLibraryFilesystem.cpp */; };
 		FE0BAD270000000000000001 /* NavidromeInput.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BAD160000000000000001 /* NavidromeInput.cpp */; };
 		FE0BAD910000000000000001 /* NavidromeBrowserModel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BAD900000000000000001 /* NavidromeBrowserModel.cpp */; };
 		FE0BADA10000000000000001 /* SubsonicCore.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADA00000000000000001 /* SubsonicCore.cpp */; };
@@ -67,6 +68,7 @@
 		FE0BAD0C0000000000000001 /* NSView+embed.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSView+embed.m"; sourceTree = "<group>"; };
 		FE0BAD0D0000000000000001 /* foobar2000-mac-class-suffix.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "foobar2000-mac-class-suffix.h"; sourceTree = "<group>"; };
 		FE0BAD0E0000000000000001 /* NavidromeArtExtractor.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = NavidromeArtExtractor.cpp; sourceTree = "<group>"; };
+		FE0BADE00000000000000001 /* NavidromeLibraryFilesystem.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = NavidromeLibraryFilesystem.cpp; sourceTree = "<group>"; };
 		FE0BAD160000000000000001 /* NavidromeInput.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = NavidromeInput.cpp; sourceTree = "<group>"; };
 		FE0BAD900000000000000001 /* NavidromeBrowserModel.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = NavidromeBrowserModel.cpp; sourceTree = "<group>"; };
 		FE0BAD950000000000000001 /* NavidromeBrowserModel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NavidromeBrowserModel.h; sourceTree = "<group>"; };
@@ -196,6 +198,7 @@
 				FE0BADC10000000000000001 /* NavidromeScrobbler.cpp */,
 				FE0BADC00000000000000001 /* NavidromeSettings.cpp */,
 				FE0BAD0E0000000000000001 /* NavidromeArtExtractor.cpp */,
+				FE0BADE00000000000000001 /* NavidromeLibraryFilesystem.cpp */,
 				FE0BAD030000000000000001 /* stdafx.h */,
 				FE0BAD020000000000000001 /* main.cpp */,
 				FE0BAD160000000000000001 /* NavidromeInput.cpp */,
@@ -343,6 +346,7 @@
 				FE0BAD240000000000000001 /* NavidromePreferencesController.mm in Sources */,
 				FE0BAD250000000000000001 /* NSView+embed.m in Sources */,
 				FE0BAD260000000000000001 /* NavidromeArtExtractor.cpp in Sources */,
+				FE0BADE10000000000000001 /* NavidromeLibraryFilesystem.cpp in Sources */,
 				FE0BAD270000000000000001 /* NavidromeInput.cpp in Sources */,
 				FE0BAD910000000000000001 /* NavidromeBrowserModel.cpp in Sources */,
 				FE0BADA10000000000000001 /* SubsonicCore.cpp in Sources */,

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -112,6 +113,29 @@ inline std::string formatUriNumber(double v) {
     return b;
 }
 
+using TrackPathResolver = std::string (*)(const std::string& path);
+
+inline TrackPathResolver& trackPathResolver() {
+    static TrackPathResolver resolver = nullptr;
+    return resolver;
+}
+
+inline std::string plainTrackURI(const std::string& uri) {
+    static const std::string prefix = "navidrome://track/";
+    if (uri.compare(0, prefix.size(), prefix) == 0) return uri;
+    if (uri.compare(0, 12, "navidrome://") != 0 || !trackPathResolver()) return std::string();
+    return trackPathResolver()(uri);
+}
+
+inline bool isNavidromeTrackPath(const char* path) {
+    return path && !plainTrackURI(path).empty();
+}
+
+inline std::uint64_t estimatedTrackBytes(const TrackURI& t) {
+    if (t.duration <= 0.0 || t.tags.bitRate <= 0) return 1;
+    return static_cast<std::uint64_t>(t.duration * t.tags.bitRate * 125.0);
+}
+
 inline std::string buildTrackURI(const TrackURI& t) {
     if (t.id.empty()) return std::string();
     std::string uri = "navidrome://track/" + percentEncode(t.id);
@@ -161,8 +185,9 @@ inline std::string buildTrackURI(const TrackURI& t) {
     return uri;
 }
 
-inline TrackURI parseTrackURI(const std::string& uri) {
+inline TrackURI parseTrackURI(const std::string& path) {
     TrackURI t;
+    const std::string uri = plainTrackURI(path);
     static const std::string prefix = "navidrome://track/";
     if (uri.size() <= prefix.size() || uri.compare(0, prefix.size(), prefix) != 0)
         return t;
@@ -231,7 +256,8 @@ inline std::vector<std::pair<std::string, std::string>> trackMetaFields(const Tr
     return out;
 }
 
-inline std::string trackIdFromURI(const std::string& uri) {
+inline std::string trackIdFromURI(const std::string& path) {
+    const std::string uri = plainTrackURI(path);
     static const std::string prefix = "navidrome://track/";
     if (uri.size() <= prefix.size() || uri.compare(0, prefix.size(), prefix) != 0)
         return std::string();
@@ -242,7 +268,8 @@ inline std::string trackIdFromURI(const std::string& uri) {
     return percentDecode(id);
 }
 
-inline std::string queryParamFromURI(const std::string& uri, const std::string& key) {
+inline std::string queryParamFromURI(const std::string& path, const std::string& key) {
+    const std::string uri = plainTrackURI(path);
     static const std::string prefix = "navidrome://track/";
     if (uri.compare(0, prefix.size(), prefix) != 0) return std::string();
 
@@ -277,7 +304,9 @@ inline std::string rawQueryParam(const std::string& url, const std::string& key)
     return std::string();
 }
 
-inline std::string resolveArtId(const std::string& path) {
+inline std::string resolveArtId(const std::string& anyPath) {
+    const std::string plain = plainTrackURI(anyPath);
+    const std::string& path = plain.empty() ? anyPath : plain;
     std::string v = rawQueryParam(path, "coverArt");
     if (!v.empty()) return v;
     v = rawQueryParam(path, "id");

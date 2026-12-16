@@ -7,21 +7,18 @@
 #include <SDK/input_impl.h>
 #include <SDK/skipTrack.h>
 #include <string>
-#include <cstring>
 
 namespace {
 
-constexpr const char* kPrefix    = "navidrome://track/";
-constexpr size_t      kPrefixLen = 18;
-
 class navidrome_input : public input_stubs {
 public:
-    void open(service_ptr_t<file> , const char* p_path,
+    void open(service_ptr_t<file> p_file, const char* p_path,
               t_input_open_reason reason, abort_callback&) {
         if (reason == input_open_info_write) throw exception_tagging_unsupported();
         m_track = navidrome::parseTrackURI(p_path ? p_path : "");
         if (m_track.id.empty()) throw exception_io_data();
         m_decodeOpen = reason == input_open_decode;
+        m_file = p_file;
     }
 
     void get_info(file_info& info, abort_callback& abort) {
@@ -29,7 +26,9 @@ public:
         navidrome::applyLyricsMeta(m_track, info, m_decodeOpen && navidrome::cfg_lyrics_metadata.get(), abort);
     }
 
-    t_filestats2 get_stats2(uint32_t, abort_callback&) { return filestats2_invalid; }
+    t_filestats2 get_stats2(uint32_t flags, abort_callback& abort) {
+        return m_file.is_valid() ? m_file->get_stats2_(flags, abort) : filestats2_invalid;
+    }
 
     void decode_initialize(unsigned p_flags, abort_callback& p_abort) {
         m_decoder.open(m_track, p_flags, p_abort);
@@ -51,7 +50,7 @@ public:
 
     static bool g_is_our_content_type(const char*) { return false; }
     static bool g_is_our_path(const char* p_path, const char*) {
-        return p_path != nullptr && strncmp(p_path, kPrefix, kPrefixLen) == 0;
+        return navidrome::isNavidromeTrackPath(p_path);
     }
     static GUID g_get_guid() { return navidrome::guids::inputHandler; }
     static const char* g_get_name() { return "Navidrome"; }
@@ -60,6 +59,7 @@ private:
     navidrome::TrackURI     m_track;
     navidrome::TrackDecoder m_decoder;
     bool                    m_decodeOpen = false;
+    service_ptr_t<file>     m_file;
 };
 
 static input_singletrack_factory_t<navidrome_input, input_entry::flag_redirect>

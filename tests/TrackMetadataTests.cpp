@@ -225,3 +225,11 @@ TEST_CASE(testTrackClip) {
     t.smartFade = true;
     check(navidrome::parseTrackURI(navidrome::buildTrackURI(t)).smartFade, "Smart Fade flag round-trips");
 }
+
+TEST_CASE(testEstimatedTrackBytes) {
+    navidrome::TrackURI t;
+    check(navidrome::estimatedTrackBytes(t) == 1, "a track without duration or bitrate gets a one-byte size");
+    t.duration = 200;
+    t.tags.bitRate = 320;
+    check(navidrome::estimatedTrackBytes(t) == 8000000, "size is duration times bitrate in bytes");
+}

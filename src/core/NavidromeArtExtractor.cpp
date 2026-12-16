@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "NavidromeLibraryPlatform.h"
 #include "NavidromeDebugLog.h"
+#include "NavidromeGuids.h"
 #include "SubsonicTypes.h"
 #include <SDK/album_art.h>
 #include <SDK/album_art_helpers.h>
@@ -28,8 +29,10 @@ private:
     std::string m_artId;
 };
 
-class navidrome_art_extractor : public album_art_extractor {
+class navidrome_art_extractor : public album_art_extractor_v2 {
 public:
+    GUID get_guid() override { return navidrome::guids::inputHandler; }
+
     bool is_our_path(const char* path, const char*) override {
         return navidrome::isNavidromeArtPath(path);
     }
@@ -40,6 +43,7 @@ public:
             NAVIDROME_WARN("Art", std::string("open: no art id resolvable from ") + (path ? path : "(null)"));
             throw exception_album_art_not_found();
         }
+        NAVIDROME_LOG("Art", "open art id=" + artId);
         return fb2k::service_new<navidrome_art_instance>(std::move(artId));
     }
 };

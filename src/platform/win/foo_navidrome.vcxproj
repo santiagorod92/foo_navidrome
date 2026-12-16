@@ -148,6 +148,7 @@
     <ClCompile Include="..\..\core\NavidromeInput.cpp" />
     <ClCompile Include="..\..\core\NavidromeSettings.cpp" />
     <ClCompile Include="..\..\core\NavidromeArtExtractor.cpp" />
+    <ClCompile Include="..\..\core\NavidromeLibraryFilesystem.cpp" />
     <ClCompile Include="..\..\core\NavidromeScrobbler.cpp" />
     <ClCompile Include="..\..\core\NavidromePlaylistSync.cpp" />
     <ClCompile Include="..\..\core\NavidromeTrackInput.cpp" />
