@@ -285,4 +285,3 @@ TEST_CASE(testHeaderLineHelpers) {
           "an empty salt falls back to the default");
 }
 }
-
