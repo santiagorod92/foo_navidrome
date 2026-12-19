@@ -38,7 +38,9 @@ version_generated.h
 build/
 
 # Claude
-.claude/
+.claude/*
+!.claude/rules/
+!.claude/skills/
 
 # Windows
 build-win/
