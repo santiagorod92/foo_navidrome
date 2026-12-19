@@ -992,7 +992,8 @@ These commands are built so a coding agent (the maintainer uses [Claude
 Code](https://claude.com/claude-code)) can verify a change end to end without help: it
 builds with one `make` target, drives the UI with `win-ui`/`win11-ui`/`mac-vm-ui`, reads the
 debug log to check what the component did, and looks at the screenshots to check what it
-drew. [`CLAUDE.md`](CLAUDE.md) holds the project rules for such an agent: every change on
+drew. [`AGENTS.md`](AGENTS.md) holds the project rules for any such agent (Claude Code reads it through
+`CLAUDE.md`): every change on
 both platforms, tests run, smoke test extended for new UI. When you add a feature, extend
 the smoke scenario so it covers that feature, and the next change (yours or an agent's) gets
 checked against it too.
@@ -1001,7 +1002,7 @@ checked against it too.
 
 1. Fork and clone the repo, then lay out the sibling SDK directories described under [Prerequisites](#prerequisites) — the project will not build without `pfc/` and `foobar2000/{SDK,helpers,helpers-mac,shared,foobar2000_component_client}` next to it. The CI workflow clones [reupen/foobar2000-sdk-unmodified](https://github.com/reupen/foobar2000-sdk-unmodified) into exactly that layout if you want a reference.
 2. Pick your platform's build path: [macOS](#building-on-macos) (Xcode), [Windows](#building-on-windows) (Visual Studio 2026), or [Linux → Windows cross-compile](#building-on-linux-wine) (clang-cl + Wine, the current primary dev environment).
-3. Read [`CLAUDE.md`](CLAUDE.md) before touching code — it documents the architecture, the per-platform file map, the design decisions, and a long list of hard-won gotchas (URI parsing traps, dual-mount `NSViewController` rules, CI log handling, etc.). It will save you hours.
+3. Read [`AGENTS.md`](AGENTS.md) and the `.claude/rules/` files it points to before touching code — they document the architecture, the per-platform file map, the design decisions, and a long list of hard-won gotchas (URI parsing traps, dual-mount `NSViewController` rules, CI log handling, etc.). It will save you hours.
 
 ### How the code is laid out
 
@@ -1015,7 +1016,7 @@ Platform folders only hold transport, widget and wiring code — a data-layer fi
 
 ### Key architectural concepts to know
 
-- **`navidrome://track/<id>?...` URI scheme.** Tracks are queued as these URIs, not raw HTTP URLs, so playlists survive credential/server changes. Metadata is embedded in the query string; the stream URL is resolved at decode time. **Any code that parses these URIs must be updated together when the scheme changes** — `NavidromeInput`, the art extractor's `is_our_path`, etc. The host-vs-path RFC-3986 trap is documented in `CLAUDE.md`.
+- **`navidrome://track/<id>?...` URI scheme.** Tracks are queued as these URIs, not raw HTTP URLs, so playlists survive credential/server changes. Metadata is embedded in the query string; the stream URL is resolved at decode time. **Any code that parses these URIs must be updated together when the scheme changes** — `NavidromeInput`, the art extractor's `is_our_path`, etc. The host-vs-path RFC-3986 trap is documented in `.claude/rules/tracks.md`.
 - **GUIDs.** Every registered service has a hardcoded GUID. **If you fork this component you must regenerate all of them** (they're all in `src/core/NavidromeGuids.h`) — two components sharing a GUID will collide in foobar2000.
 - **Logging is the debugger.** There's no practical debugger-attach for foobar2000 components (Mac or Wine); use the `NAVIDROME_LOG`/`WARN`/`ERR` macros (`src/core/NavidromeDebugLog.h`, enabled with `NAVIDROME_DEBUG_LOG`; they write `/tmp/foo_navidrome_debug.log`, line by line so it survives a crash; `make win-logs`/`make mac-logs` tail it). Remove temporary logs before submitting.
 
@@ -1023,7 +1024,7 @@ Platform folders only hold transport, widget and wiring code — a data-layer fi
 
 - Match the surrounding style (naming, comment density, indentation) rather than introducing a new one.
 - Keep platform-specific code in `src/platform/{mac,win}/` — don't `#ifdef` platform branches into the shared core unless there's no alternative.
-- Update `CLAUDE.md` when you make a decision or hit a gotcha worth recording for the next contributor.
+- Add a decision or gotcha to `AGENTS.md` (or the matching `.claude/rules/` file) only when reading the code won't reveal it; everything else goes in the commit message.
 
 ### Commits, versioning, and PRs
 

@@ -83,7 +83,7 @@
     {
       "matchDepNames": ["foobar2000 SDK"],
       "labels": ["dependencies", "sdk"],
-      "prBodyNotes": ["The SDK checkout is shared by foo_navidrome, foo_ui_panels and foo_js_panel: follow CLAUDE.md › Shared conventions › SDK › Bump procedure (copy into the sibling checkout, build every leg of every repo, run every suite) and merge the three PRs in the same round."]
+      "prBodyNotes": ["The SDK checkout is shared by foo_navidrome, foo_ui_panels and foo_js_panel: follow AGENTS.md › Shared conventions › SDK › Bump procedure (copy into the sibling checkout, build every leg of every repo, run every suite) and merge the three PRs in the same round."]
     },
     {
       "matchManagers": ["github-actions"],
