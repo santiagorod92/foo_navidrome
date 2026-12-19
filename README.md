@@ -992,8 +992,8 @@ These commands are built so a coding agent (the maintainer uses [Claude
 Code](https://claude.com/claude-code)) can verify a change end to end without help: it
 builds with one `make` target, drives the UI with `win-ui`/`win11-ui`/`mac-vm-ui`, reads the
 debug log to check what the component did, and looks at the screenshots to check what it
-drew. [`AGENTS.md`](AGENTS.md) holds the project rules for any such agent (Claude Code reads it through
-`CLAUDE.md`): every change on
+drew. [`AGENTS.md`](AGENTS.md) holds the project rules for any such agent (Claude Code
+reads it too): every change on
 both platforms, tests run, smoke test extended for new UI. When you add a feature, extend
 the smoke scenario so it covers that feature, and the next change (yours or an agent's) gets
 checked against it too.

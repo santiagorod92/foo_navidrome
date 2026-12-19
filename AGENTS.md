@@ -245,10 +245,10 @@ anything repo-specific stays in the repo's own sections.
   workflows. The *why* goes in the commit message.
 - **AGENTS.md:** not updated with every change or session. Add one terse bullet only for a rule or
   gotcha that reading the code won't reveal; history and detail go in the commit message.
-- **Agent instructions:** `AGENTS.md` is the project rules file for every coding agent; `CLAUDE.md`
-  only imports it (`@AGENTS.md`) for Claude Code. Notes for one area live in `.claude/rules/`
-  (Claude Code loads each with the files its `paths:` cover; other agents open them by name) and
-  workflows in `.claude/skills/`.
+- **Agent instructions:** `AGENTS.md` is the project rules file for every coding agent. Claude Code
+  reads it directly (since 2.1.277) as long as no `CLAUDE.md` exists in the repo or a parent folder,
+  so don't add one. Notes for one area live in `.claude/rules/` (Claude Code loads each with the
+  files its `paths:` cover; other agents open them by name) and workflows in `.claude/skills/`.
 - **README:** every user-visible change updates the README in the same change.
 - **Make targets:** a command run more than once, or with easy-to-forget flags, becomes a
   `make` target.
