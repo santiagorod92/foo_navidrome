@@ -33,11 +33,11 @@ inline bool isLibraryRoot(const std::string& path) {
     return trimmed + "/" == root;
 }
 
-inline std::string libraryTrackFileName(const Song& s) {
+inline std::string libraryTrackFileName(const Song& s, bool multiDisc = false) {
     std::string name;
     if (s.track > 0) {
         char number[24];
-        if (s.tags.discNumber > 1) std::snprintf(number, sizeof(number), "%d-%02d. ", s.tags.discNumber, s.track);
+        if (s.tags.discNumber > 1 || (multiDisc && s.tags.discNumber > 0)) std::snprintf(number, sizeof(number), "%d-%02d. ", s.tags.discNumber, s.track);
         else std::snprintf(number, sizeof(number), "%02d. ", s.track);
         name = number;
     }
@@ -58,10 +58,14 @@ inline std::vector<std::pair<std::string, std::string>> libraryEntries(
         const std::string& root, const std::vector<std::pair<Song, std::string>>& songs) {
     std::vector<std::pair<std::string, std::string>> out;
     std::set<std::string> used;
+    std::set<std::string> multiDiscFolders;
+    for (const auto& [song, uri] : songs)
+        if (!uri.empty() && song.tags.discNumber > 1) multiDiscFolders.insert(libraryTrackFolder(song));
     for (const auto& [song, uri] : songs) {
         if (uri.empty()) continue;
-        const std::string folder = root + libraryTrackFolder(song);
-        const std::string file = libraryTrackFileName(song);
+        const std::string relFolder = libraryTrackFolder(song);
+        const std::string folder = root + relFolder;
+        const std::string file = libraryTrackFileName(song, multiDiscFolders.count(relFolder) > 0);
         std::string path = folder + file;
         for (int n = 2; used.count(path); ++n) {
             const std::size_t dot = file.rfind('.');

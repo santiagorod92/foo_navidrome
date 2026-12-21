@@ -1,3 +1,12 @@
+## [1.50.2](https://github.com/santiagorod92/foo_navidrome/compare/v1.50.1...v1.50.2) (2026-12-21)
+
+### Fixed
+- **Multi-disc albums from the Media Library folder play in order.** In the `navidrome://` Media
+  Library folder the first disc's tracks were named `01. …` and the second disc's `2-01. …`, so
+  anything that sorts by path (ReFacets, Album List's folder view) put the whole second disc between
+  tracks 1.02 and 1.03. Every track of a multi-disc album now carries its disc (`1-01. …`,
+  `2-01. …`). Rescan the Media Library after updating so foobar2000 picks up the new names.
+
 ## [1.50.1](https://github.com/santiagorod92/foo_navidrome/compare/v1.50.0...v1.50.1) (2026-12-16)
 
 ### Changed

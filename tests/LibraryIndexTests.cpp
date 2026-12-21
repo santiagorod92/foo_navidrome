@@ -53,6 +53,8 @@ TEST_CASE(testLibraryTrackNames) {
           "the file is track number, title and suffix");
     check(navidrome::libraryTrackFileName(librarySong("1", "Shoot", 3, 2)) == "2-03. Shoot.flac",
           "a second disc prefixes the disc number");
+    check(navidrome::libraryTrackFileName(librarySong("1", "Hells Bells", 1, 1), true) == "1-01. Hells Bells.flac",
+          "the first disc of a multi-disc album prefixes its disc number too");
     check(navidrome::libraryTrackFileName(librarySong("1", "What?", 0)) == "What_.flac",
           "no track number leaves just the title, sanitized");
 }
@@ -66,6 +68,13 @@ TEST_CASE(testLibraryEntriesAndIndex) {
     check(entries.size() == 3, "songs without a URI are skipped");
     check(entries[0].first == "navidrome://host/AC_DC/Back in Black_/01. Hells Bells.flac", "the first path is readable");
     check(entries[1].first == "navidrome://host/AC_DC/Back in Black_/01. Hells Bells (2).flac", "a clashing path gets a counter");
+
+    const auto d1 = librarySong("id-d1", "Rock and Roll Ain't Noise Pollution", 10, 1);
+    const auto d2 = librarySong("id-d2", "Shoot to Thrill", 2, 2);
+    const auto multi = navidrome::libraryEntries(root, { { d1, uriOf(d1) }, { d2, uriOf(d2) } });
+    check(multi[0].first == "navidrome://host/AC_DC/Back in Black_/1-10. Rock and Roll Ain't Noise Pollution.flac",
+          "disc 1 of a multi-disc album carries its disc number");
+    check(multi[1].first == "navidrome://host/AC_DC/Back in Black_/2-02. Shoot to Thrill.flac", "disc 2 keeps its prefix");
 
     const auto dir = std::filesystem::temp_directory_path() / "foo_navidrome_library_index_tests";
     std::filesystem::remove_all(dir);
