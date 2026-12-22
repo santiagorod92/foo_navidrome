@@ -2,6 +2,8 @@
 
 A [foobar2000](https://www.foobar2000.org/) component that lets you browse and stream music from a [Navidrome](https://www.navidrome.org/) server (or any [Subsonic](http://www.subsonic.org/)-compatible server) directly inside foobar2000.
 
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/santirod)
+
 ## Installation (end users)
 
 1. Download `foo_navidrome_<version>.fb2k-component` from the [Releases](../../releases) page. It's a **single multi-platform component** — one file ships macOS, Windows x86, Windows x64, and native Windows-on-ARM (ARM64EC). foobar2000 picks the right binary at load time.
@@ -1093,6 +1095,14 @@ The version a build reports comes from `scripts/version.sh`: the release version
 ```
 
 This bypasses the workflow and uses the `--new-release` path of `scripts/install-macos.sh`.
+
+## Support
+
+foo_navidrome is free and open source, and I build it in my spare time. If it's useful to you,
+you can buy me a coffee on [Ko-fi](https://ko-fi.com/santirod): it helps me keep testing on every
+platform, follow foobar2000 SDK updates and add what the community asks for.
+
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/santirod)
 
 ## License
 
