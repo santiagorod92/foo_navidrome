@@ -2,6 +2,7 @@
 
 #include <SDK/cfg_var.h>
 #include "ServerProfiles.h"
+#include "ProxySettings.h"
 #include <string>
 
 namespace navidrome {
@@ -30,5 +31,7 @@ ServerProfileState currentServerProfiles();
 bool selectServerProfile(const std::string& name);
 std::string addNewServerProfile(const std::string& wantedName);
 bool removeCurrentServerProfile();
+
+ProxyConfig currentProxyConfig();
 
 }

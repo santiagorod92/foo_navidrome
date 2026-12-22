@@ -1,6 +1,10 @@
 #include "stdafx.h"
 #include "WinHttpClient.h"
 #include "WinUi.h"
+#include "../../core/NavidromeDebugLog.h"
+#include "../../core/NavidromeSettings.h"
+#include <atomic>
+#include <mutex>
 #include <vector>
 
 #pragma comment(lib, "winhttp.lib")
@@ -15,6 +19,43 @@ void applySecureProtocols(HINTERNET session) {
     protocols |= WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3;
 #endif
     WinHttpSetOption(session, WINHTTP_OPTION_SECURE_PROTOCOLS, &protocols, sizeof(protocols));
+}
+
+constexpr const wchar_t* kUserAgent = L"foo_navidrome/1.0";
+
+HINTERNET openSession(const ProxyConfig& proxy) {
+    switch (proxy.mode) {
+        case ProxyMode::None:
+            return WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_NO_PROXY,
+                               WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+        case ProxyMode::Custom: {
+            const std::wstring name = u8ToWide(proxy.hostPort());
+            return WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_NAMED_PROXY,
+                               name.c_str(), WINHTTP_NO_PROXY_BYPASS, 0);
+        }
+        case ProxyMode::System:
+            break;
+    }
+    if (HINTERNET h = WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                                  WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0))
+        return h;
+    static std::once_flag once;
+    const DWORD err = GetLastError();
+    std::call_once(once, [err] {
+        NAVIDROME_WARN("HTTP", "system proxy detection unavailable (err=" + std::to_string(err) +
+                                   "), using WinHTTP's default proxy");
+    });
+    return WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+                       WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+}
+
+std::atomic<DWORD> g_proxyAuthScheme{0};
+
+DWORD pickProxyAuthScheme(DWORD supported) {
+    for (DWORD scheme : {WINHTTP_AUTH_SCHEME_NEGOTIATE, WINHTTP_AUTH_SCHEME_NTLM,
+                         WINHTTP_AUTH_SCHEME_DIGEST, WINHTTP_AUTH_SCHEME_BASIC})
+        if (supported & scheme) return scheme;
+    return 0;
 }
 
 }
@@ -46,12 +87,16 @@ WinHttpRequest openWinHttpRequest(const std::string& url, const wchar_t* verb,
         return out;
     }
 
-    out.session = WinHttpHandle(WinHttpOpen(L"foo_navidrome/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
-                                            WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
+    const ProxyConfig proxy = currentProxyConfig();
+    out.session = WinHttpHandle(openSession(proxy));
     if (!out.session) {
         out.errorKind = ErrorKind::Network;
-        out.error = "WinHttpOpen failed";
+        out.error = "WinHttpOpen failed (err=" + std::to_string(GetLastError()) + ")";
         return out;
+    }
+    if (proxy.mode == ProxyMode::Custom && proxy.hasCredentials()) {
+        out.proxyUser     = u8ToWide(proxy.username);
+        out.proxyPassword = u8ToWide(proxy.password);
     }
     WinHttpSetTimeouts(out.session, 0, timeouts.connectMs, timeouts.sendMs, timeouts.receiveMs);
     applySecureProtocols(out.session);
@@ -81,16 +126,49 @@ WinHttpRequest openWinHttpRequest(const std::string& url, const wchar_t* verb,
     return out;
 }
 
-bool sendWinHttpRequest(HINTERNET request, const std::string* body, DWORD& lastError) {
+bool sendWinHttpRequest(WinHttpRequest& http, const std::string* body, DWORD& lastError) {
     const DWORD size = body ? static_cast<DWORD>(body->size()) : 0;
     LPVOID data = body ? const_cast<char*>(body->data()) : nullptr;
-    if (WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0, data, size, size, 0) &&
-        WinHttpReceiveResponse(request, nullptr)) {
-        lastError = 0;
-        return true;
+    const bool haveCredentials = !http.proxyUser.empty();
+    bool preemptive = false;
+    if (haveCredentials) {
+        const DWORD known = g_proxyAuthScheme.load();
+        preemptive = known && WinHttpSetCredentials(http.request, WINHTTP_AUTH_TARGET_PROXY, known,
+                                                    http.proxyUser.c_str(), http.proxyPassword.c_str(), nullptr);
     }
-    lastError = GetLastError();
-    return false;
+    bool negotiated = false;
+    for (;;) {
+        if (!WinHttpSendRequest(http.request, WINHTTP_NO_ADDITIONAL_HEADERS, 0, data, size, size, 0) ||
+            !WinHttpReceiveResponse(http.request, nullptr)) {
+            lastError = GetLastError();
+            return false;
+        }
+        lastError = 0;
+        if (winHttpStatus(http.request) != 407) return true;
+        if (!haveCredentials) {
+            NAVIDROME_WARN("HTTP", "proxy requires authentication (407) and foobar2000's proxy address has no credentials");
+            return true;
+        }
+        if (negotiated) {
+            g_proxyAuthScheme.store(0);
+            NAVIDROME_WARN("HTTP", "proxy rejected foobar2000's proxy credentials (407)");
+            return true;
+        }
+        DWORD supported = 0, first = 0, target = 0;
+        const DWORD scheme = WinHttpQueryAuthSchemes(http.request, &supported, &first, &target)
+                                 ? pickProxyAuthScheme(supported) : 0;
+        if (!scheme || !WinHttpSetCredentials(http.request, WINHTTP_AUTH_TARGET_PROXY, scheme,
+                                              http.proxyUser.c_str(), http.proxyPassword.c_str(), nullptr)) {
+            NAVIDROME_WARN("HTTP", "proxy asked for authentication (407) with no usable scheme (offered=" +
+                                       std::to_string(supported) + ")");
+            return true;
+        }
+        if (g_proxyAuthScheme.exchange(scheme) != scheme || preemptive)
+            NAVIDROME_LOG("HTTP", "proxy asked for authentication (407), sending credentials (scheme=" +
+                                      std::to_string(scheme) + ")");
+        readWinHttpBody(http.request, [](const char*, DWORD) { return true; });
+        negotiated = true;
+    }
 }
 
 DWORD winHttpStatus(HINTERNET request) {

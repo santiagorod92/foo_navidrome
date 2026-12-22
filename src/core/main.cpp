@@ -193,6 +193,7 @@ std::string navidrome::collectDiagnostics() {
 
     d.configured = libraryCore().isConfigured();
     d.serverUrl  = cfg_server_url.get().c_str();
+    d.proxy      = describeProxy(currentProxyConfig());
     if (d.configured) {
         std::string err;
         d.serverReached = libraryCore().serverInfo(d.server, err);

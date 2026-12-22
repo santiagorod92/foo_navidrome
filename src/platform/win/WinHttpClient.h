@@ -34,6 +34,8 @@ struct WinHttpRequest {
     WinHttpHandle session;
     WinHttpHandle connection;
     WinHttpHandle request;
+    std::wstring  proxyUser;
+    std::wstring  proxyPassword;
     ErrorKind     errorKind = ErrorKind::None;
     std::string   error;
     bool ok() const { return static_cast<bool>(request); }
@@ -44,7 +46,7 @@ ErrorKind classifyWinHttpError(DWORD err);
 WinHttpRequest openWinHttpRequest(const std::string& url, const wchar_t* verb,
                                   const WinHttpTimeouts& timeouts, const std::string& headerLines);
 
-bool sendWinHttpRequest(HINTERNET request, const std::string* body, DWORD& lastError);
+bool sendWinHttpRequest(WinHttpRequest& http, const std::string* body, DWORD& lastError);
 
 DWORD winHttpStatus(HINTERNET request);
 

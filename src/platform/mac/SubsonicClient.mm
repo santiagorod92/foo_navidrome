@@ -45,6 +45,60 @@ static navidrome::ErrorKind NavidromeClassifyURLError(NSInteger code) {
 }
 
 
+@interface NavidromeProxyAuthDelegate : NSObject <NSURLSessionTaskDelegate>
+@property (nonatomic, copy) NSString *user;
+@property (nonatomic, copy) NSString *password;
+- (BOOL)takeRejected:(NSURLSessionTask *)task;
+@end
+
+@implementation NavidromeProxyAuthDelegate {
+    NSMutableSet<NSNumber *> *_rejected;
+}
+
+- (BOOL)takeRejected:(NSURLSessionTask *)task {
+    @synchronized(self) {
+        NSNumber *key = @(task.taskIdentifier);
+        if (![_rejected containsObject:key]) return NO;
+        [_rejected removeObject:key];
+        return YES;
+    }
+}
+
+- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task
+    didReceiveChallenge:(NSURLAuthenticationChallenge *)challenge
+      completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition, NSURLCredential *))completionHandler {
+    if (!challenge.protectionSpace.isProxy) {
+        completionHandler(NSURLSessionAuthChallengePerformDefaultHandling, nil);
+        return;
+    }
+    if (challenge.previousFailureCount > 0) {
+        NAVIDROME_WARN("HTTP", "proxy rejected foobar2000's proxy credentials (407)");
+        @synchronized(self) {
+            if (!_rejected) _rejected = [NSMutableSet set];
+            [_rejected addObject:@(task.taskIdentifier)];
+        }
+        completionHandler(NSURLSessionAuthChallengeCancelAuthenticationChallenge, nil);
+        return;
+    }
+    NAVIDROME_LOG("HTTP", "proxy asked for authentication (407), answering with credentials (" +
+                  std::string(challenge.protectionSpace.authenticationMethod.UTF8String ?: "?") + ")");
+    completionHandler(NSURLSessionAuthChallengeUseCredential,
+                      [NSURLCredential credentialWithUser:self.user
+                                                 password:self.password
+                                              persistence:NSURLCredentialPersistenceForSession]);
+}
+@end
+
+static NSError *NavidromeProxyAwareError(NSURLSession *session, NSURLSessionTask *task, NSError *error) {
+    if (error.code != NSURLErrorCancelled) return error;
+    id delegate = session.delegate;
+    if (![delegate isKindOfClass:[NavidromeProxyAuthDelegate class]] ||
+        ![(NavidromeProxyAuthDelegate *)delegate takeRejected:task])
+        return error;
+    return [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorUserAuthenticationRequired
+                           userInfo:@{NSLocalizedDescriptionKey: @"HTTP 407"}];
+}
+
 struct NavidromeSyncResponse {
     NSData *data = nil;
     NSHTTPURLResponse *response = nil;
@@ -54,20 +108,74 @@ struct NavidromeSyncResponse {
 static NavidromeSyncResponse NavidromeSendSync(NSURLSession *session, NSURLRequest *request) {
     __block NavidromeSyncResponse out;
     dispatch_semaphore_t sema = dispatch_semaphore_create(0);
-    [[session dataTaskWithRequest:request
-                completionHandler:^(NSData *d, NSURLResponse *response, NSError *error) {
+    NSURLSessionDataTask *task = [session dataTaskWithRequest:request
+                                            completionHandler:^(NSData *d, NSURLResponse *response, NSError *error) {
         out.data = d;
         out.error = error;
         out.response = (NSHTTPURLResponse *)response;
         dispatch_semaphore_signal(sema);
-    }] resume];
+    }];
+    [task resume];
     dispatch_semaphore_wait(sema, DISPATCH_TIME_FOREVER);
+    if (out.error) out.error = NavidromeProxyAwareError(session, task, out.error);
     return out;
 }
 
 static NSString *nsstr(const std::string &s) {
     return [NSString stringWithUTF8String:s.c_str()] ?: @"";
 }
+
+@interface NavidromeSessionCache : NSObject
+- (instancetype)initWithFactory:(NSURLSessionConfiguration *(^)(void))factory;
+- (NSURLSession *)session;
+@end
+
+@implementation NavidromeSessionCache {
+    NSURLSessionConfiguration *(^_factory)(void);
+    NSURLSession *_session;
+    std::string _key;
+}
+
+- (instancetype)initWithFactory:(NSURLSessionConfiguration *(^)(void))factory {
+    self = [super init];
+    if (self) _factory = [factory copy];
+    return self;
+}
+
+- (NSURLSession *)session {
+    const navidrome::ProxyConfig proxy = navidrome::currentProxyConfig();
+    std::string key = navidrome::describeProxy(proxy);
+    if (proxy.mode == navidrome::ProxyMode::Custom)
+        key += "|" + proxy.hostPort() + "|" + proxy.username + "|" + proxy.password;
+    @synchronized(self) {
+        if (_session && key == _key) return _session;
+        NSURLSessionConfiguration *config = _factory();
+        NavidromeProxyAuthDelegate *delegate = nil;
+        if (proxy.mode == navidrome::ProxyMode::None) {
+            config.connectionProxyDictionary = @{};
+        } else if (proxy.mode == navidrome::ProxyMode::Custom) {
+            NSString *host = nsstr(proxy.host);
+            config.connectionProxyDictionary = @{
+                (NSString *)kCFNetworkProxiesHTTPEnable: @1,
+                (NSString *)kCFNetworkProxiesHTTPProxy: host,
+                (NSString *)kCFNetworkProxiesHTTPPort: @(proxy.port),
+                (NSString *)kCFNetworkProxiesHTTPSEnable: @1,
+                (NSString *)kCFNetworkProxiesHTTPSProxy: host,
+                (NSString *)kCFNetworkProxiesHTTPSPort: @(proxy.port),
+            };
+            if (proxy.hasCredentials()) {
+                delegate = [[NavidromeProxyAuthDelegate alloc] init];
+                delegate.user = nsstr(proxy.username);
+                delegate.password = nsstr(proxy.password);
+            }
+        }
+        [_session finishTasksAndInvalidate];
+        _session = [NSURLSession sessionWithConfiguration:config delegate:delegate delegateQueue:nil];
+        _key = key;
+        return _session;
+    }
+}
+@end
 
 @implementation SubsonicPlaylist
 - (NSString *)description {
@@ -136,7 +244,7 @@ static std::vector<std::string> ToStdStrings(NSArray<NSString *> *arr) {
 namespace {
 
 struct MacHttpTransport : navidrome::IHttpTransport {
-    NSURLSession *session = nil;
+    NavidromeSessionCache *sessions = nil;
 
     navidrome::HttpResult getOnce(const std::string &url) override {
         @autoreleasepool {
@@ -154,7 +262,7 @@ struct MacHttpTransport : navidrome::IHttpTransport {
         NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:nsurl];
         NavidromeApplyCustomHeaders(request);
 
-        const NavidromeSyncResponse r = NavidromeSendSync(session, request);
+        const NavidromeSyncResponse r = NavidromeSendSync([sessions session], request);
         NSData *data = r.data;
         NSError *taskError = r.error;
         NSHTTPURLResponse *httpResponse = r.response;
@@ -205,7 +313,7 @@ struct MacSettingsProvider : navidrome::ISettingsProvider {
     std::unique_ptr<navidrome::ISettingsProvider> _settingsProvider;
     std::unique_ptr<navidrome::SubsonicCore>      _core;
 }
-@property (nonatomic, strong) NSURLSession *session;
+@property (nonatomic, strong) NavidromeSessionCache *sessions;
 @end
 
 @implementation SubsonicClient
@@ -222,13 +330,15 @@ struct MacSettingsProvider : navidrome::ISettingsProvider {
 - (instancetype)init {
     self = [super init];
     if (self) {
-        NSURLSessionConfiguration *config = [NSURLSessionConfiguration defaultSessionConfiguration];
-        config.timeoutIntervalForRequest = 15.0;
-        config.timeoutIntervalForResource = 30.0;
-        _session = [NSURLSession sessionWithConfiguration:config];
+        _sessions = [[NavidromeSessionCache alloc] initWithFactory:^{
+            NSURLSessionConfiguration *config = [NSURLSessionConfiguration defaultSessionConfiguration];
+            config.timeoutIntervalForRequest = 15.0;
+            config.timeoutIntervalForResource = 30.0;
+            return config;
+        }];
 
         auto transport = std::make_unique<MacHttpTransport>();
-        transport->session = _session;
+        transport->sessions = _sessions;
         _transport = std::move(transport);
         _settingsProvider = std::make_unique<MacSettingsProvider>();
         _core = std::make_unique<navidrome::SubsonicCore>(*_transport, *_settingsProvider);
@@ -397,7 +507,7 @@ struct MacSettingsProvider : navidrome::ISettingsProvider {
     NavidromeApplyCustomHeaders(request);
 
     for (int attempt = 1; attempt <= navidrome::retry::kMaxAttempts; ++attempt) {
-        const NavidromeSyncResponse r = NavidromeSendSync(_session, request);
+        const NavidromeSyncResponse r = NavidromeSendSync([_sessions session], request);
         NSData *responseData = r.data;
         NSError *taskError = r.error;
         NSHTTPURLResponse *httpResponse = r.response;
@@ -441,7 +551,8 @@ struct MacSettingsProvider : navidrome::ISettingsProvider {
     __block NSError *taskError = nil;
     __block NSHTTPURLResponse *httpResponse = nil;
     dispatch_semaphore_t sema = dispatch_semaphore_create(0);
-    [[_session downloadTaskWithRequest:request
+    NSURLSession *session = [_sessions session];
+    NSURLSessionDownloadTask *task = [session downloadTaskWithRequest:request
                      completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
         taskError    = error;
         httpResponse = (NSHTTPURLResponse *)response;
@@ -457,8 +568,10 @@ struct MacSettingsProvider : navidrome::ISettingsProvider {
             }
         }
         dispatch_semaphore_signal(sema);
-    }] resume];
+    }];
+    [task resume];
     dispatch_semaphore_wait(sema, DISPATCH_TIME_FOREVER);
+    if (taskError) taskError = NavidromeProxyAwareError(session, task, taskError);
 
     if (taskError) { if (outError) *outError = taskError; return NO; }
     if (httpResponse && httpResponse.statusCode != 200) {
@@ -494,11 +607,11 @@ struct MacJsonPoster : navidrome::audiomuse::IJsonPoster {
                 out.error = { navidrome::ErrorKind::Parse, 0, 0, "invalid AudioMuse-AI URL" };
                 return out;
             }
-            static NSURLSession *session = [] {
+            static NavidromeSessionCache *sessions = [[NavidromeSessionCache alloc] initWithFactory:^{
                 NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
                 config.timeoutIntervalForResource = navidrome::audiomuse::kPlaylistTimeoutMs / 1000.0;
-                return [NSURLSession sessionWithConfiguration:config];
-            }();
+                return config;
+            }];
             NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:nsurl];
             request.HTTPMethod = method;
             request.timeoutInterval = timeoutMs / 1000.0;
@@ -511,7 +624,7 @@ struct MacJsonPoster : navidrome::audiomuse::IJsonPoster {
                 [request setValue:[@"Bearer " stringByAppendingString:@(bearerToken.c_str())]
                     forHTTPHeaderField:@"Authorization"];
 
-            const NavidromeSyncResponse r = NavidromeSendSync(session, request);
+            const NavidromeSyncResponse r = NavidromeSendSync([sessions session], request);
             NSData *data = r.data;
             NSError *taskError = r.error;
             NSHTTPURLResponse *httpResponse = r.response;

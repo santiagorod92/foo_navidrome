@@ -21,6 +21,7 @@ struct DiagnosticsInfo {
     bool        serverReached = false;
     ServerInfo  server;
     std::string serverError;
+    std::string proxy;
 
     std::string transcodeFormat;
     int         maxBitrate = 0;
@@ -100,6 +101,8 @@ inline std::string buildDiagnostics(const DiagnosticsInfo& d) {
                                                                              : d.serverError) + ")\n";
         }
     }
+
+    if (!d.proxy.empty()) out += "- Proxy: " + d.proxy + "\n";
 
     out += "- Stream as: " + (d.transcodeFormat.empty() ? std::string("server default")
                                                          : d.transcodeFormat);

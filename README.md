@@ -306,6 +306,14 @@ under its host name. Tracks already in your playlists don't record which server
 they came from: they play from the selected server, so tracks from another
 server play again once you switch back to it.
 
+foo_navidrome follows foobar2000's own proxy setting (**Preferences ›
+Networking › Proxy server**), on Windows and macOS: **No proxy** connects
+directly, **Use system proxy settings** (the default) uses the system's proxy,
+and **Specify proxy address** sends every request through that HTTP proxy,
+`hostname:port` or `username:password@hostname:port` for a proxy that asks for a
+login. A change applies to the next request, with no restart. Copy Diagnostics
+reports which of the three is in use, never the address or the login.
+
 ### Local playback
 
 Tracks are normally streamed from the server. **Preferences › Tools › Navidrome ›

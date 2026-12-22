@@ -1,3 +1,15 @@
+## [1.50.3](https://github.com/santiagorod92/foo_navidrome/compare/v1.50.2...v1.50.3) (2026-12-22)
+
+### Fixed
+- **foobar2000's proxy setting is followed** ([#65](https://github.com/santiagorod92/foo_navidrome/issues/65)).
+  foo_navidrome's own connections to the server ignored *Preferences › Networking › Proxy server*: on
+  Windows they used WinHTTP's machine-wide proxy, usually none, so behind a proxy *Test Connection*
+  failed (`winhttp err=12175`). Now all three choices work on Windows and macOS: **No proxy** connects
+  directly, **Use system proxy settings** uses the system's proxy, and **Specify proxy address** sends
+  every request through that proxy, including `username:password@hostname:port` for a proxy that asks
+  for a login. A change applies to the next request, no restart needed. A wrong proxy login shows
+  `HTTP 407`, and Copy Diagnostics now has a `Proxy:` line (the mode only, never the address).
+
 ## [1.50.2](https://github.com/santiagorod92/foo_navidrome/compare/v1.50.1...v1.50.2) (2026-12-21)
 
 ### Fixed

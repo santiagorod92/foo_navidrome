@@ -3,6 +3,7 @@
 #include "NavidromeGuids.h"
 #include "NavidromeDebugLog.h"
 #include "NavidromeLibraryPlatform.h"
+#include <mutex>
 
 namespace navidrome {
 
@@ -100,6 +101,26 @@ bool removeCurrentServerProfile() {
     loadServerFields(load);
     serverSwitched("removed", state);
     return true;
+}
+
+ProxyConfig currentProxyConfig() {
+    auto store = fb2k::configStore::get();
+    const std::int64_t mode = store->getConfigInt(kFb2kProxyModeKey, kFb2kProxyModeSystem);
+    fb2k::stringRef address = store->getConfigString(kFb2kProxyAddressKey, "");
+    ProxyConfig cfg = parseProxyConfig(mode, address.is_valid() ? address->c_str() : "");
+
+    static std::mutex mutex;
+    static std::string last;
+    const std::string described = describeProxy(cfg);
+    std::lock_guard<std::mutex> lock(mutex);
+    if (described != last) {
+        last = described;
+        if (cfg.invalidAddress)
+            NAVIDROME_WARN("HTTP", "foobar2000 proxy: " + described);
+        else
+            NAVIDROME_LOG("HTTP", "foobar2000 proxy: " + described);
+    }
+    return cfg;
 }
 
 }

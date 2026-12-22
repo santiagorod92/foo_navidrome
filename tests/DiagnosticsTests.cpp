@@ -151,5 +151,9 @@ TEST_CASE(testDiagnosticsText) {
     blank.platform = "macOS";
     check(contains(navidrome::buildDiagnostics(blank), "Server: not configured"),
           "an unconfigured component says so");
+    check(!contains(navidrome::buildDiagnostics(blank), "Proxy:"), "no proxy line when it wasn't collected");
+    blank.proxy = "custom, with credentials";
+    check(contains(navidrome::buildDiagnostics(blank), "- Proxy: custom, with credentials\n"),
+          "the proxy mode is reported without its address");
 }
 }

@@ -26,7 +26,7 @@ struct WinHttpTransport : navidrome::IHttpTransport {
             return out;
         }
         DWORD e = 0;
-        if (!w::sendWinHttpRequest(http.request, nullptr, e)) {
+        if (!w::sendWinHttpRequest(http, nullptr, e)) {
             ErrorKind kind = w::classifyWinHttpError(e);
             out.error = { kind, 0, 0, std::string(navidrome::errorKindName(kind)) +
                           " (winhttp err=" + std::to_string(e) + ")" };
@@ -78,7 +78,7 @@ struct WinJsonPoster : navidrome::audiomuse::IJsonPoster {
         WinHttpSetOption(http.request, WINHTTP_OPTION_RECEIVE_RESPONSE_TIMEOUT,
                          &responseTimeout, sizeof(responseTimeout));
         DWORD e = 0;
-        if (!w::sendWinHttpRequest(http.request, body, e)) {
+        if (!w::sendWinHttpRequest(http, body, e)) {
             ErrorKind kind = w::classifyWinHttpError(e);
             out.error = { kind, 0, 0, std::string(navidrome::errorKindName(kind)) +
                           " (winhttp err=" + std::to_string(e) + ")" };
@@ -381,7 +381,7 @@ bool navidrome::SubsonicClientWin::httpDownloadToFile(const std::string& urlStr,
 
     bool ok = false;
     DWORD e = 0;
-    if (w::sendWinHttpRequest(http.request, nullptr, e)) {
+    if (w::sendWinHttpRequest(http, nullptr, e)) {
         const DWORD status = w::winHttpStatus(http.request);
         if (status != 200) {
             outError = "HTTP " + std::to_string(status);
@@ -445,7 +445,7 @@ navidrome::SubsonicClientWin::httpGetBinary(
     }
 
     DWORD sendErr = 0;
-    if (!w::sendWinHttpRequest(hReq, nullptr, sendErr)) {
+    if (!w::sendWinHttpRequest(http, nullptr, sendErr)) {
         NAVIDROME_WARN("HTTP", "cover request failed (winhttp err=" + std::to_string(sendErr) + ")");
         return result;
     }
