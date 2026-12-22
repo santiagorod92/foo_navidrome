@@ -32,6 +32,7 @@ on:
       - 'scripts/win11-arm.sh'
       - 'scripts/terminal-mac.sh'
       - 'scripts/mac-runner.sh'
+      - 'scripts/test-proxy.sh'
   workflow_dispatch:
 
 permissions:

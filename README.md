@@ -176,6 +176,20 @@ make audiomuse-status                             # task progress + a sample tex
 
 Then point foobar2000 at `http://127.0.0.1:8000` with the `AUDIOMUSE_API_TOKEN` from `.env`. `make audiomuse-down` stops it; `ARGS=-v` also deletes the analysis.
 
+### Testing foobar2000's proxy setting (developers)
+
+`scripts/test-proxy.sh` runs a local [tinyproxy](https://tinyproxy.github.io/) (`brew install tinyproxy`) with Basic auth, so every proxy mode can be checked against your real server from the test VMs.
+
+```bash
+make test-proxy-up                       # 127.0.0.1:8888, login fb2k:proxy-test (PROXY_AUTH=0: no login)
+PROXY_BIND=0.0.0.0 make test-proxy-up    # also reachable from the terminal-mac VM
+make test-proxy-status                   # the address to type in Preferences › Networking, per VM
+make test-proxy-log                      # what went through it (CONNECT host:443 for HTTPS)
+make test-proxy-down
+```
+
+The Windows 11 ARM VM reaches it as `10.0.2.2:8888` and the terminal-mac VM as `192.168.64.1:8888`; the proxy, not the VM, resolves the server's name. Check that **Specify proxy address** adds requests to its log, that a wrong password or port makes **Test Connection** fail instead of connecting directly, and that **No proxy** adds none.
+
 ## Platform Support
 
 | Platform | Status |

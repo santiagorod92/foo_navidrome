@@ -6,7 +6,7 @@
 	win11 win11-vnc win11-open win11-test win11-release win11-seed win11-smoke win11-ui win11-logs \
 	win11-arm win11-arm-vnc win11-arm-web win11-arm-up win11-arm-open win11-arm-ssh win11-arm-logs win11-arm-down win11-arm-status win11-arm-prepare win11-arm-reset win11-arm-shot \
 	win11-arm-provision win11-arm-deploy win11-arm-seed win11-arm-fb2k win11-arm-log win11-arm-test win11-arm-cfg win11-arm-key win11-arm-click win11-arm-capture \
-	audiomuse-up audiomuse-analyze audiomuse-status audiomuse-search audiomuse-logs audiomuse-down clean
+	audiomuse-up audiomuse-analyze audiomuse-status audiomuse-search audiomuse-logs audiomuse-down test-proxy-up test-proxy-down test-proxy-status test-proxy-log clean
 
 XWIN_SDK ?= $(HOME)/.local/share/xwin/sdk
 BUILD_WIN := build-win
@@ -100,6 +100,9 @@ help:
 	@echo "  audiomuse-status      health, tasks and a sample text search; audiomuse-search ARGS='calm piano'"
 	@echo "  audiomuse-logs        follow AudioMuse flask + worker logs"
 	@echo "  audiomuse-down        stop it [ARGS=-v also deletes analysis + Ollama models]"
+	@echo "  test-proxy-up         start a local tinyproxy with Basic auth to test foobar2000's proxy setting (PROXY_AUTH=0 without auth)"
+	@echo "  test-proxy-status     whether it runs, the address to type in Preferences > Networking, request count"
+	@echo "  test-proxy-log        its last requests [ARGS=N lines]; test-proxy-down stops it"
 	@echo ""
 	@echo "  clean                 remove local build-win/ artifacts"
 
@@ -371,6 +374,18 @@ win11-arm-key:
 
 win11-arm-click:
 	./scripts/win11-arm.sh click
+
+test-proxy-up:
+	./scripts/test-proxy.sh up
+
+test-proxy-down:
+	./scripts/test-proxy.sh down
+
+test-proxy-status:
+	./scripts/test-proxy.sh status
+
+test-proxy-log:
+	./scripts/test-proxy.sh log $(ARGS)
 
 audiomuse-up:
 	./scripts/audiomuse-dev.sh up
