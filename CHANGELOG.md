@@ -1,3 +1,16 @@
+## [1.51.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.50.3...v1.51.0) (2026-12-23)
+
+### Added
+- **Fields with several names are split into separate values** ([#66](https://github.com/santiagorod92/foo_navidrome/issues/66)).
+  A track with two artists, album artists or composers used to carry them as one combined value
+  (`Anberlin • Stephen Christian`), so ReFacets and other facet browsers listed the pair as a single
+  entry. Now they are multi-value fields, one value per name, like a local file's tags: **artist**,
+  **album artist**, **composer** and the other credits the server knows (**lyricist**, **producer**,
+  **performer** with its instrument, **conductor**, …), plus **mood**, **grouping**, **work** and
+  **movementname**. Genres were already split. Needs an OpenSubsonic server such as Navidrome. Tracks
+  already in a playlist keep the combined value until they're added again; rescan the Media Library
+  so its `navidrome://` folder picks up the new values.
+
 ## [1.50.3](https://github.com/santiagorod92/foo_navidrome/compare/v1.50.2...v1.50.3) (2026-12-22)
 
 ### Fixed
