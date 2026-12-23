@@ -33,7 +33,7 @@ installed.
   on a navidrome:// track (`set_rating_async`, preserves starred state, syncs the change back to
   matching playlist entries) without hitting the tag-write error above. First (only) consumer:
   [foo_ui_panels](https://github.com/santiagorod92/foo_ui_panels) — its star-rating widgets
-  (`src/core/skin_engine.cpp`'s `set_rating()`/`TAG:SET:rating:`) route through this service instead
+  (`src/core/skin_actions.cpp`'s `set_rating()`/`TAG:SET:rating:`) route through this service instead
   of the standard file-tag path when the track is one of ours; its rating *display* also reads
   `NAVIDROME_RATING` as a fallback field (see this repo's own "Don't name an exported field
   `rating`" gotcha below — that's exactly why a separate read path is needed on the consumer side
