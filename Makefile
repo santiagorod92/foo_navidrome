@@ -1,4 +1,4 @@
-.PHONY: help hooks conventions-check test test-clean mac-test mac-test-clean i18n-check i18n-missing \
+.PHONY: help hooks conventions-check graph test test-clean mac-test mac-test-clean i18n-check i18n-missing \
 	win-build win-build-x86 win-build-release-log win-build-patch win-build-minor win-build-major win-build-launch win-install win-test win-logs win-ui-smoke win-ui ui-compare \
 	mac-syntax mac-build mac-build-patch mac-build-minor mac-build-major mac-build-no-install mac-install mac-release mac-ci-build mac-logs \
 	win-setup-toolchain-mac win-build-mac \
@@ -18,6 +18,7 @@ help:
 	@echo "  test                  fast clang-cl+wine build/run of the unit tests (Linux)"
 	@echo "  hooks                 install the git hooks (.githooks) and Claude Code hooks, link .claude/rules and skills; once per clone"
 	@echo "  conventions-check     scripts/conventions-check.py: files, commits, CHANGELOG, paths-ignore, shared files vs ../ siblings"
+	@echo "  graph                 graphify-out/: code graph of the repo (graphify, tree-sitter only, no LLM)"
 	@echo "  test-clean            same, forcing a clean recompile"
 	@echo "  mac-test              native clang++ build/run of the SAME test suite (macOS)"
 	@echo "  mac-test-clean        same, forcing a clean recompile"
@@ -111,6 +112,10 @@ hooks:
 
 conventions-check:
 	python3 scripts/conventions-check.py all
+
+graph:
+	graphify extract . --code-only
+	graphify cluster-only . --no-label
 
 test:
 	XWIN_SDK="$(XWIN_SDK)" ./scripts/run-unit-tests.sh win

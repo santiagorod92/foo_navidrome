@@ -265,6 +265,10 @@ anything repo-specific stays in the repo's own sections.
 - **README:** every user-visible change updates the README in the same change.
 - **Make targets:** a command run more than once, or with easy-to-forget flags, becomes a
   `make` target.
+- **Code graph:** `make graph` builds `graphify-out/` (gitignored) with graphify's tree-sitter pass
+  (`graphify extract . --code-only`, no LLM; `.graphifyignore` leaves `third_party/` out). Ask it
+  with `graphify query "<question>"`, `graphify explain "<name>"` or `graphify path "A" "B"`. It
+  isn't refreshed on its own: run `make graph` again after changes it should see.
 
 ### Logging and diagnostics
 - **Log file:** `<profile>/<component>.log` (`foo_ui_panels.log`, `foo_navidrome.log`,

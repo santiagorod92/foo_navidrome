@@ -9,6 +9,7 @@ on:
       - '.github/FUNDING.yml'
       - 'LICENSE'
       - '.gitignore'
+      - '.graphifyignore'
       - 'renovate.json'
       - 'docs/**'
       - '.githooks/**'
