@@ -92,6 +92,54 @@ TEST_CASE(testTrackTagsUriRoundTrip) {
           "a URI written before tags existed parses with no tags");
 }
 
+TEST_CASE(testTrackMultiValueFields) {
+    const navidrome::Song s = songFrom(R"j({"id":"m1","title":"T","artist":"A1 feat. A2",
+        "displayAlbumArtist":"A6 & A7","displayComposer":"A3, A4",
+        "artists":[{"id":"1","name":"A1"},{"id":"2","name":"A2"}],
+        "albumArtists":[{"id":"6","name":"A6"},{"id":"7","name":"A7"}],
+        "contributors":[{"role":"composer","artist":{"id":"3","name":"A3"}},
+            {"role":"composer","artist":{"id":"4","name":"A4"}},
+            {"role":"Producer","artist":{"id":"8","name":"P"}},
+            {"role":"performer","subRole":"Bass","artist":{"id":"5","name":"A5"}},
+            {"role":"performer","subRole":"Bass","artist":{"id":"5","name":"A5"}}],
+        "moods":["slow","cool"],"groupings":["Live"],
+        "works":[{"name":"Symphony No. 5"}],"movements":[{"name":"Andante","number":2}]})j");
+    check(s.artist == "A1 feat. A2" && s.tags.albumArtist == "A6 & A7",
+          "display strings stay for the browser");
+
+    navidrome::TrackURI in;
+    in.id = "m1";
+    in.title = s.title;
+    in.artist = s.artist;
+    in.tags = s.tags;
+    const navidrome::TrackURI out = navidrome::parseTrackURI(navidrome::buildTrackURI(in));
+    check(out.tags.multiValues == s.tags.multiValues, "multi-value tags round-trip through the URI");
+
+    const auto f = navidrome::trackMetaFields(out);
+    auto count = [&](const std::string& key) {
+        int n = 0;
+        for (const auto& e : f) n += e.first == key;
+        return n;
+    };
+    check(hasField(f, "artist", "A1") && hasField(f, "artist", "A2") && count("artist") == 2,
+          "artists[] replaces the combined artist string");
+    check(hasField(f, "album artist", "A6") && hasField(f, "album artist", "A7") &&
+          count("album artist") == 2, "albumArtists[] replaces the combined album artist");
+    check(hasField(f, "composer", "A3") && hasField(f, "composer", "A4") && count("composer") == 2,
+          "composer contributors replace displayComposer");
+    check(hasField(f, "producer", "P") && hasField(f, "performer", "A5 (Bass)") &&
+          count("performer") == 1, "other roles are their own fields, sub-role kept, duplicates dropped");
+    check(hasField(f, "mood", "slow") && hasField(f, "mood", "cool") && hasField(f, "grouping", "Live") &&
+          hasField(f, "work", "Symphony No. 5") && hasField(f, "movementname", "Andante"),
+          "moods, groupings, works and movements are exported");
+
+    const navidrome::TrackURI legacy =
+        navidrome::parseTrackURI("navidrome://track/x?artist=A%2C%20B&albumArtist=C&composer=D");
+    const auto lf = navidrome::trackMetaFields(legacy);
+    check(hasField(lf, "artist", "A, B") && hasField(lf, "album artist", "C") && hasField(lf, "composer", "D"),
+          "a URI without multi-value tags keeps the combined strings");
+}
+
 TEST_CASE(testTrackAudioProperties) {
     const navidrome::Song s = songFrom(R"j({"id":"s1","bitRate":1411,"samplingRate":96000,
         "bitDepth":24,"channelCount":2})j");

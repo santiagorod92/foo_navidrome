@@ -165,6 +165,8 @@ inline std::string buildTrackURI(const TrackURI& t) {
     if (!g.composer.empty())      q.push_back("composer=" + percentEncode(g.composer));
     for (const auto& genre : g.genres)
         if (!genre.empty())       q.push_back("genre=" + percentEncode(genre));
+    for (const auto& m : g.multiValues)
+        q.push_back("tag=" + percentEncode(m.first + ":" + m.second));
     if (g.discNumber > 0)         q.push_back("disc=" + std::to_string(g.discNumber));
     if (g.bpm > 0)                q.push_back("bpm=" + std::to_string(g.bpm));
     if (!g.musicBrainzId.empty()) q.push_back("mbid=" + percentEncode(g.musicBrainzId));
@@ -227,6 +229,11 @@ inline TrackURI parseTrackURI(const std::string& path) {
         else if (k == "albumArtist") t.tags.albumArtist   = v;
         else if (k == "composer")    t.tags.composer      = v;
         else if (k == "genre")       { if (!v.empty()) t.tags.genres.push_back(v); }
+        else if (k == "tag") {
+            const size_t colon = v.find(':');
+            if (colon != std::string::npos)
+                addMultiValue(t.tags, v.substr(0, colon), v.substr(colon + 1));
+        }
         else if (k == "disc")        t.tags.discNumber    = std::atoi(v.c_str());
         else if (k == "bpm")         t.tags.bpm           = std::atoi(v.c_str());
         else if (k == "mbid")        t.tags.musicBrainzId = v;
@@ -248,7 +255,9 @@ inline TrackURI parseTrackURI(const std::string& path) {
 inline std::vector<std::pair<std::string, std::string>> trackMetaFields(const TrackURI& t) {
     std::vector<std::pair<std::string, std::string>> out;
     if (!t.title.empty())  out.emplace_back("title", t.title);
-    if (!t.artist.empty()) out.emplace_back("artist", t.artist);
+    for (const auto& m : t.tags.multiValues)
+        if (m.first == "artist") out.push_back(m);
+    if (!t.artist.empty() && !hasMultiValue(t.tags, "artist")) out.emplace_back("artist", t.artist);
     if (!t.album.empty())  out.emplace_back("album", t.album);
     if (t.track > 0)       out.emplace_back("tracknumber", std::to_string(t.track));
     if (t.year > 0)        out.emplace_back("date", std::to_string(t.year));

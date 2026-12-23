@@ -59,6 +59,36 @@ inline std::string jNames(const json::Value& arr, const char* sep) {
     return out;
 }
 
+inline std::string lowerAscii(std::string s) {
+    for (auto& c : s)
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    return s;
+}
+
+inline void parseMultiValues(const json::Value& s, TrackTags& t) {
+    auto names = [&](const char* key, const char* field) {
+        for (auto* e : s[key].items()) addMultiValue(t, field, jStr(*e, "name"));
+    };
+    auto strings = [&](const char* key, const char* field) {
+        for (auto* e : s[key].items())
+            if (e->type() == json::Value::String) addMultiValue(t, field, e->asString());
+    };
+    names("artists", "artist");
+    names("albumArtists", "album artist");
+    for (auto* c : s["contributors"].items()) {
+        const std::string role = lowerAscii(jStr(*c, "role"));
+        if (role.empty() || role == "artist" || role == "albumartist") continue;
+        std::string name = jStr((*c)["artist"], "name");
+        const std::string subRole = jStr(*c, "subRole");
+        if (!name.empty() && !subRole.empty()) name += " (" + subRole + ")";
+        addMultiValue(t, role, name);
+    }
+    strings("moods", "mood");
+    strings("groupings", "grouping");
+    names("works", "work");
+    names("movements", "movementname");
+}
+
 inline ReplayGain parseReplayGain(const json::Value& o) {
     ReplayGain rg;
     auto read = [&o](const char* key, double& v, bool& has) {
@@ -87,6 +117,7 @@ inline TrackTags parseTrackTags(const json::Value& s) {
         const std::string g = jStr(s, "genre");
         if (!g.empty()) t.genres.push_back(g);
     }
+    parseMultiValues(s, t);
     t.musicBrainzId = jStr(s, "musicBrainzId");
     t.discNumber    = jInt(s, "discNumber");
     t.bpm           = jInt(s, "bpm");

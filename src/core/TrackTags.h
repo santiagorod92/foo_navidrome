@@ -34,6 +34,7 @@ struct TrackTags {
     std::string              albumArtist;
     std::string              composer;
     std::vector<std::string> genres;
+    std::vector<std::pair<std::string, std::string>> multiValues;
     std::string              musicBrainzId;
     int                      discNumber = 0;
     int                      bpm        = 0;
@@ -46,12 +47,29 @@ struct TrackTags {
 
 constexpr const char* kMusicBrainzTrackIdTag = "MUSICBRAINZ_TRACKID";
 
+inline bool hasMultiValue(const TrackTags& t, const char* field) {
+    for (const auto& m : t.multiValues)
+        if (m.first == field) return true;
+    return false;
+}
+
+inline void addMultiValue(TrackTags& t, std::string field, std::string value) {
+    if (field.empty() || value.empty()) return;
+    for (const auto& m : t.multiValues)
+        if (m.first == field && m.second == value) return;
+    t.multiValues.emplace_back(std::move(field), std::move(value));
+}
+
 inline std::vector<std::pair<std::string, std::string>> trackTagMetaFields(const TrackTags& t) {
     std::vector<std::pair<std::string, std::string>> out;
-    if (!t.albumArtist.empty())   out.emplace_back("album artist", t.albumArtist);
-    if (!t.composer.empty())      out.emplace_back("composer", t.composer);
+    if (!t.albumArtist.empty() && !hasMultiValue(t, "album artist"))
+        out.emplace_back("album artist", t.albumArtist);
+    if (!t.composer.empty() && !hasMultiValue(t, "composer"))
+        out.emplace_back("composer", t.composer);
     for (const auto& g : t.genres)
         if (!g.empty())           out.emplace_back("genre", g);
+    for (const auto& m : t.multiValues)
+        if (m.first != "artist")  out.push_back(m);
     if (t.discNumber > 0)         out.emplace_back("discnumber", std::to_string(t.discNumber));
     if (t.bpm > 0)                out.emplace_back("bpm", std::to_string(t.bpm));
     if (!t.musicBrainzId.empty()) out.emplace_back(kMusicBrainzTrackIdTag, t.musicBrainzId);
