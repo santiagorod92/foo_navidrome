@@ -1,3 +1,17 @@
+## [1.51.1](https://github.com/santiagorod92/foo_navidrome/compare/v1.51.0...v1.51.1) (2026-12-24)
+
+### Fixed
+- **The Media Library folder can use the server's own file paths** ([#64](https://github.com/santiagorod92/foo_navidrome/issues/64)).
+  The `navidrome://` folder always named tracks *Album artist / Album / `01. Title`*. A new
+  **Preferences › Tools › Navidrome › Library paths** setting picks **Server path** instead: each track
+  is then named after the `path` the server reports (your own folder layout on LMS and gonic,
+  Navidrome's own naming, or the real file path with Report Real Path on). Rescan the folder after
+  changing it. A song the server sends no path for keeps the *Album artist / Album* name.
+- **Local playback works with servers that send relative paths.** LMS and gonic report a song's path
+  relative to their music folder, which Local Playback used to ignore. A mapping line with nothing
+  before the `=`, e.g. `=D:\Music`, now places those paths under that folder; mappings for absolute
+  paths work as before.
+
 ## [1.51.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.50.3...v1.51.0) (2026-12-23)
 
 ### Added
