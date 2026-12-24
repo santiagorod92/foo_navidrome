@@ -78,7 +78,7 @@ inline std::vector<PathMapping> parsePathMappings(const std::string& text) {
                 PathMapping m;
                 m.from = stripTrailingPathSeparators(trimPathSpaces(line.substr(0, equals)));
                 m.to = stripTrailingPathSeparators(trimPathSpaces(line.substr(equals + 1)));
-                if (!m.from.empty() && !m.to.empty()) out.push_back(m);
+                if (!m.to.empty()) out.push_back(m);
             }
         }
         if (end >= text.size()) break;
@@ -94,9 +94,11 @@ inline std::string mapMediaPath(const std::string& serverPath,
                                 const std::vector<PathMapping>& mappings,
                                 bool windows) {
     for (const auto& m : mappings) {
+        if (m.from.empty() && (serverPath.empty() || isAbsoluteServerPath(serverPath))) continue;
         if (!pathPrefixMatches(serverPath, m.from, windows)) continue;
         const bool rootMapping = m.from.size() == 1 && isPathSeparator(m.from[0]);
-        if (!rootMapping && serverPath.size() > m.from.size() && !isPathSeparator(serverPath[m.from.size()]))
+        if (!rootMapping && !m.from.empty() && serverPath.size() > m.from.size()
+            && !isPathSeparator(serverPath[m.from.size()]))
             continue;
         std::string rest = serverPath.substr(m.from.size());
         while (!rest.empty() && isPathSeparator(rest.front())) rest.erase(rest.begin());

@@ -26,6 +26,7 @@ extern cfg_var_modern::cfg_bool cfg_local_playback;
 extern cfg_string cfg_local_paths;
 extern cfg_var_modern::cfg_bool cfg_lyrics_metadata;
 extern cfg_var_modern::cfg_int cfg_lyrics_translation_layout;
+extern cfg_var_modern::cfg_int cfg_library_path_style;
 
 ServerProfileState currentServerProfiles();
 bool selectServerProfile(const std::string& name);

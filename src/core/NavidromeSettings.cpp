@@ -26,6 +26,7 @@ cfg_var_modern::cfg_bool cfg_local_playback(guids::cfgLocalPlayback, false);
 cfg_string cfg_local_paths(guids::cfgLocalPaths, "");
 cfg_var_modern::cfg_bool cfg_lyrics_metadata(guids::cfgLyricsMetadata, false);
 cfg_var_modern::cfg_int cfg_lyrics_translation_layout(guids::cfgLyricsTranslationLayout, 0);
+cfg_var_modern::cfg_int cfg_library_path_style(guids::cfgLibraryPathStyle, 0);
 
 namespace {
 

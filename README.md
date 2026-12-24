@@ -53,7 +53,7 @@ inside foobar2000, no Python or command line.
 - **Play queue sync** — **File › Save Play Queue to Navidrome** stores the playing (or active) playlist, the current track and its position on the server; **File › Restore Play Queue from Navidrome** loads the queue saved there by any Subsonic client (Symfonium, Feishin, Tempo, …) into a *Navidrome Play Queue* playlist and resumes where it left off. See [Play queue sync](#play-queue-sync)
 - **Download Original Files…** from the right-click menu — saves the selected tracks to a folder, always in their stored format regardless of the streaming setting
 - **Offline playback** — **Make Available Offline** (browser right-click menu, or right-click › Navidrome on playlist tracks) keeps a local copy of the original files; those tracks then play, and seek, without the server. Optional **prefetch** downloads the next track while the current one plays, into a size-capped cache. See [Offline playback](#offline-playback)
-- **Local playback** — *Preferences › Tools › Navidrome › Local Playback* plays a track from the same file on a local or SMB path instead of streaming it: metadata, ratings, play counts, scrobbling and cover art still come from Navidrome, the audio comes from disk, and a **Stream as** transcoding setting is bypassed on purpose. Needs **Report Real Path** enabled for this client in Navidrome's *Players* settings plus one `server path=local path` line per library (e.g. `/music=D:\Music`, pointing at the same files); a track whose file is missing falls back to streaming. See [Local playback](#local-playback)
+- **Local playback** — *Preferences › Tools › Navidrome › Local Playback* plays a track from the same file on a local or SMB path instead of streaming it: metadata, ratings, play counts, scrobbling and cover art still come from Navidrome, the audio comes from disk, and a **Stream as** transcoding setting is bypassed on purpose. Needs **Report Real Path** enabled for this client in Navidrome's *Players* settings plus one `server path=local path` line per library (e.g. `/music=D:\Music`, pointing at the same files); servers that send paths relative to their music folder (LMS, gonic) take a line that starts with `=` (e.g. `=D:\Music`); a track whose file is missing falls back to streaming. See [Local playback](#local-playback)
 - **UI in 8 languages** (English, Español, Português, 中文, 日本語, Français, Deutsch, Русский) — follows the system language, or pick one in *Preferences › Tools › Navidrome › Language*. See [Language](#language)
 - Add albums or artists to playlist in one click (loads all songs automatically)
 - Right-click any row for a **Play Now / Add to Playlist** context menu. **Play Now** (button, menu, double-click or Enter) replaces the active playlist with the selection and plays it from the first track; **Add to Playlist** appends without touching playback
@@ -130,7 +130,7 @@ foobar2000 2.26.4, on Windows and macOS, lets the Media Library's network locati
 2. Address: `navidrome://` followed by any name, e.g. `navidrome://navidrome.example.local`. The name is only a label: the songs always come from the server set in *Preferences › Tools › Navidrome*, and the user name and password fields of that dialog aren't used.
 3. **Add**. foobar2000 scans the folder: one request per 500 songs, then each song's tags are read from foo_navidrome's own data, without downloading anything.
 
-The folder is laid out as *Album artist / Album / `01. Title.flac`* (on a multi-disc album every track carries its disc, `1-01. …`, `2-01. …`, so sorting by path keeps the discs in order), so Album List's *by folder structure* view reads like a local collection. Playing, rating, lyrics and scrobbling work as for any Navidrome track. foo_navidrome keeps the list behind those names in `foo_navidrome-library.tsv` in the foobar2000 profile, so the library survives a restart without asking the server.
+The folder is laid out as *Album artist / Album / `01. Title.flac`* (on a multi-disc album every track carries its disc, `1-01. …`, `2-01. …`, so sorting by path keeps the discs in order), so Album List's *by folder structure* view reads like a local collection. To use the path the server reports for each song instead (`getSong`'s `path`: your own folder layout on LMS and gonic, Navidrome's own naming, or the real file path with **Report Real Path** on), set **Preferences › Tools › Navidrome › Library paths** to **Server path** and rescan the folder; a song the server sends no path for keeps the *Album artist / Album* name. Playing, rating, lyrics and scrobbling work as for any Navidrome track. foo_navidrome keeps the list behind those names in `foo_navidrome-library.tsv` in the foobar2000 profile, so the library survives a restart without asking the server.
 
 - **Refresh by hand.** foobar2000 doesn't watch a network folder: after adding or removing music on the server, use *Library › Rescan folders* on Windows, or select the folder in *Music Folders* and use **⋯ › Rescan** on macOS (and Navidrome's own **Rescan** first, if the server hasn't scanned yet). The first scan of a large library takes a minute or two before Album List shows it.
 - **One Navidrome folder.** Adding a second `navidrome://` folder with another name would list the same server again, so each scan keeps only the folder scanned last; remove the old one from the list.
@@ -336,6 +336,13 @@ the stored file, so a **Stream as** transcoding setting is bypassed on purpose.
 /music=D:\Music
 ```
 
+Servers that report paths relative to their music folder, such as LMS and gonic
+(`album1/song1.flac` for `/media/music/album1/song1.flac`), need no Report Real
+Path: add a line with nothing before the `=`, followed by that music folder as
+this PC sees it, e.g. `=D:\Music` (on macOS `=/Volumes/Music`). It applies to
+relative paths only. Navidrome without Report Real Path also sends relative paths,
+but in its own naming rather than the real layout, so turn the setting on instead.
+
 Lines starting with `#` are ignored, blank lines are skipped, and LF or CRLF line
 endings both work. A trailing separator on either side is optional. The server
 path must end at a directory boundary, and the longest matching prefix wins, so
@@ -351,9 +358,9 @@ default.
 
 Local playback still needs the server: the real path of each track comes from
 Navidrome, so with the server unreachable tracks don't play from disk either.
-On macOS a mapping looks like `/music=/Volumes/Music`. If the log says the server
-sent no real path, **Report Real Path** is still off for the `foo_navidrome`
-player.
+On macOS a mapping looks like `/music=/Volumes/Music`. If the log says Navidrome
+sent a relative path that no mapping covers, **Report Real Path** is still off for
+the `foo_navidrome` player.
 
 ### Usage
 

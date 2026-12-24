@@ -8,6 +8,7 @@
 #include "../../core/NavidromeSettings.h"
 #include "../../core/NavidromeLibraryPlatform.h"
 #include "../../core/LastFm.h"
+#include "../../core/LibraryIndex.h"
 
 static NSArray<NSArray *> *NavidromeStreamFormats(void) {
     NSMutableArray<NSArray *> *out = [NSMutableArray array];
@@ -167,6 +168,7 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
 @property (nonatomic, strong) NSPopUpButton      *bitratePopup;
 @property (nonatomic, strong) NSPopUpButton      *languagePopup;
 @property (nonatomic, strong) NSPopUpButton      *translationPopup;
+@property (nonatomic, strong) NSPopUpButton      *libraryPathPopup;
 @property (nonatomic, strong) NSSecureTextField  *lastFmKeyField;
 @end
 
@@ -325,6 +327,21 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
     lastFmHint.textColor = [NSColor secondaryLabelColor];
     lastFmHint.font = [NSFont systemFontOfSize:11];
     [root addSubview:lastFmHint];
+
+    NSTextField *lLibraryPath = makeLabel(NDTr("Library paths:"));
+    _libraryPathPopup = [[NSPopUpButton alloc] init];
+    _libraryPathPopup.translatesAutoresizingMaskIntoConstraints = NO;
+    for (const auto &o : navidrome::libraryPathStyleOptions())
+        [_libraryPathPopup addItemWithTitle:NDTr(o.label)];
+    _libraryPathPopup.target = self;
+    _libraryPathPopup.action = @selector(libraryPathStyleChanged:);
+    [root addSubview:_libraryPathPopup];
+
+    NSTextField *libraryPathHint = [NSTextField wrappingLabelWithString:NDTr("File names in the navidrome:// Media Library folder. Applies at its next rescan.")];
+    libraryPathHint.translatesAutoresizingMaskIntoConstraints = NO;
+    libraryPathHint.textColor = [NSColor secondaryLabelColor];
+    libraryPathHint.font = [NSFont systemFontOfSize:11];
+    [root addSubview:libraryPathHint];
 
     _rescanButton = [NSButton buttonWithTitle:NDTr("Rescan")
                                         target:self
@@ -524,7 +541,16 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
         [lastFmHint.leadingAnchor constraintEqualToAnchor:_lastFmKeyField.leadingAnchor constant:2],
         [lastFmHint.trailingAnchor constraintLessThanOrEqualToAnchor:root.trailingAnchor constant:-pad],
 
-        [librarySection.topAnchor constraintEqualToAnchor:lastFmHint.bottomAnchor constant:vGap * 2],
+        [lLibraryPath.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:pad],
+        [lLibraryPath.widthAnchor constraintEqualToConstant:labelW],
+        [lLibraryPath.centerYAnchor constraintEqualToAnchor:_libraryPathPopup.centerYAnchor],
+        [_libraryPathPopup.topAnchor constraintEqualToAnchor:lastFmHint.bottomAnchor constant:vGap],
+        [_libraryPathPopup.leadingAnchor constraintEqualToAnchor:lLibraryPath.trailingAnchor constant:8],
+        [libraryPathHint.topAnchor constraintEqualToAnchor:_libraryPathPopup.bottomAnchor constant:4],
+        [libraryPathHint.leadingAnchor constraintEqualToAnchor:_libraryPathPopup.leadingAnchor constant:2],
+        [libraryPathHint.trailingAnchor constraintLessThanOrEqualToAnchor:root.trailingAnchor constant:-pad],
+
+        [librarySection.topAnchor constraintEqualToAnchor:libraryPathHint.bottomAnchor constant:vGap * 2],
         [librarySection.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:pad],
         [libraryLine.centerYAnchor constraintEqualToAnchor:librarySection.centerYAnchor],
         [libraryLine.leadingAnchor constraintEqualToAnchor:librarySection.trailingAnchor constant:8],
@@ -657,6 +683,7 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
     _lyricsMetadataCheckbox.state = navidrome::cfg_lyrics_metadata.get() ? NSControlStateValueOn
                                                                     : NSControlStateValueOff;
     [_translationPopup selectItemAtIndex:(NSInteger)navidrome::lyricsTranslationLayoutFromInt(navidrome::cfg_lyrics_translation_layout.get())];
+    [_libraryPathPopup selectItemAtIndex:(NSInteger)navidrome::libraryPathStyleFromInt(navidrome::cfg_library_path_style.get())];
     _verboseCheckbox.state     = navidrome::verboseLoggingEnabled() ? NSControlStateValueOn
                                                                     : NSControlStateValueOff;
 
@@ -709,6 +736,15 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
     if (ti < 0 || ti >= (NSInteger)layouts.size()) return;
     navidrome::cfg_lyrics_translation_layout.set(static_cast<int>(layouts[(std::size_t)ti].value));
     NAVIDROME_LOG("Lyrics", "translation layout set to " + std::to_string((long)ti));
+}
+
+- (IBAction)libraryPathStyleChanged:(id)sender {
+    const auto &styles = navidrome::libraryPathStyleOptions();
+    NSInteger pi = _libraryPathPopup.indexOfSelectedItem;
+    if (pi < 0 || pi >= (NSInteger)styles.size()) return;
+    navidrome::cfg_library_path_style.set(static_cast<int>(styles[(std::size_t)pi].value));
+    NAVIDROME_LOG("Library", std::string("Media Library paths set to ")
+                  + (styles[(std::size_t)pi].value == navidrome::LibraryPathStyle::Server ? "server paths" : "tags"));
 }
 
 - (IBAction)transcodeChanged:(id)sender {

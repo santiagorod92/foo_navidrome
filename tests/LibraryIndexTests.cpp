@@ -59,6 +59,40 @@ TEST_CASE(testLibraryTrackNames) {
           "no track number leaves just the title, sanitized");
 }
 
+TEST_CASE(testLibraryServerPaths) {
+    check(navidrome::libraryServerPath("AC/DC Fans/Back in Black/01.flac") == "AC/DC Fans/Back in Black/01.flac",
+          "a relative server path is kept as is");
+    check(navidrome::libraryServerPath("/media/music/album1/song1.flac") == "media/music/album1/song1.flac",
+          "an absolute path loses its leading separator");
+    check(navidrome::libraryServerPath("C:\\Music\\Album\\a?.flac") == "C_/Music/Album/a_.flac",
+          "a Windows path turns into forward slashes with invalid characters replaced");
+    check(navidrome::libraryServerPath("\\\\nas\\share//x/./../a.mp3") == "nas/share/x/a.mp3",
+          "empty, '.' and '..' segments are dropped");
+    check(navidrome::libraryServerPath("").empty() && navidrome::libraryServerPath("/./").empty(),
+          "a path with no names is empty");
+    check(navidrome::libraryPathStyleFromInt(1) == navidrome::LibraryPathStyle::Server
+              && navidrome::libraryPathStyleFromInt(7) == navidrome::LibraryPathStyle::Tags,
+          "an unknown stored style falls back to the tag layout");
+
+    auto a = librarySong("id-a", "Hells Bells", 1, 2);
+    a.path = "Artist/Album/2-01.Hells Bells.flac";
+    auto b = librarySong("id-b", "Shoot", 2, 1);
+    auto c = librarySong("id-c", "Same", 3);
+    c.path = a.path;
+    const std::string root = "navidrome://host/";
+    const auto server = navidrome::libraryEntries(root, { { a, uriOf(a) }, { b, uriOf(b) }, { c, uriOf(c) } },
+                                                  navidrome::LibraryPathStyle::Server);
+    check(server.size() == 3 && server[0].first == "navidrome://host/Artist/Album/2-01.Hells Bells.flac",
+          "the server path names the track");
+    check(server[1].first == "navidrome://host/AC_DC/Back in Black_/1-02. Shoot.flac",
+          "a song without a server path falls back to the tag layout");
+    check(server[2].first == "navidrome://host/Artist/Album/2-01.Hells Bells (2).flac",
+          "a clashing server path gets a counter");
+    const auto tags = navidrome::libraryEntries(root, { { a, uriOf(a) } });
+    check(tags[0].first == "navidrome://host/AC_DC/Back in Black_/2-01. Hells Bells.flac",
+          "the default style ignores the server path");
+}
+
 TEST_CASE(testLibraryEntriesAndIndex) {
     const auto a = librarySong("id-a", "Hells Bells", 1);
     const auto b = librarySong("id-b", "Hells Bells", 1);

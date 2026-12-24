@@ -2,6 +2,7 @@
 #include "NavidromeLibraryPlatform.h"
 #include "NavidromeBrowserModel.h"
 #include "NavidromeDebugLog.h"
+#include "NavidromeSettings.h"
 #include "LibraryIndex.h"
 #include "SubsonicTypes.h"
 #include <SDK/filesystem.h>
@@ -64,9 +65,19 @@ void rebuildRoot(const std::string& root, abort_callback& abort) {
     withUris.reserve(songs.size());
     for (const auto& s : songs)
         withUris.emplace_back(s, navidrome::buildTrackURI(navidrome::trackURIFromNode(*navidrome::makeSongNode(s))));
-    const auto entries = navidrome::libraryEntries(root, withUris);
+    const auto style = navidrome::libraryPathStyleFromInt(navidrome::cfg_library_path_style.get());
+    const auto entries = navidrome::libraryEntries(root, withUris, style);
     index().replace(entries);
-    NAVIDROME_LOG("Library", "folder listing: " + std::to_string(entries.size()) + " tracks under " + root);
+    std::string named = " (album artist/album/track names)";
+    if (style == navidrome::LibraryPathStyle::Server) {
+        std::size_t fallbacks = 0;
+        for (const auto& s : songs)
+            if (navidrome::libraryServerPath(s.path).empty()) ++fallbacks;
+        named = " (server paths, " + std::to_string(fallbacks) + " without one named from tags)";
+        if (fallbacks > 0) NAVIDROME_WARN("Library", "folder listing: " + std::to_string(fallbacks)
+                                          + " song(s) have no server path, named from their tags");
+    }
+    NAVIDROME_LOG("Library", "folder listing: " + std::to_string(entries.size()) + " tracks under " + root + named);
 }
 
 class navidrome_track_placeholder : public file_readonly_t<file_v2> {

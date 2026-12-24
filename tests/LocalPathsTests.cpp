@@ -12,11 +12,13 @@ TEST_CASE(testLocalPathMappingParse) {
         "broken line without equals\n"
         "=/only-local\n"
         "/only-server=\n");
-    check(mappings.size() == 2, "two valid mappings parsed from a multi-line text");
+    check(mappings.size() == 3, "three valid mappings parsed from a multi-line text");
     check(mappings[0].from == "/music2" && mappings[0].to == "E:\\Music2",
           "the longest server prefix sorts first, a trailing separator is stripped");
     check(mappings[1].from == "/music" && mappings[1].to == "D:\\Music",
           "spaces, CRLF, comments and CR-only lines are handled");
+    check(mappings[2].from.empty() && mappings[2].to == "/only-local",
+          "a line with no server path is the mapping for relative paths and sorts last");
     check(navidrome::parsePathMappings("   \r\n\r\n").empty(), "blank lines have no mappings");
 
     const auto duplicate = navidrome::parsePathMappings("/music=D:\\One\n/music=E:\\Two\n");
@@ -79,6 +81,25 @@ TEST_CASE(testLocalPathMappingEdges) {
     check(navidrome::mapMediaPath("/m\u00fasica/\u97f3\u4e50/\u58f0\u97f3.aac", utf8, false) ==
               "/Volumes/M\u00fasica/\u97f3\u4e50/\u58f0\u97f3.aac",
           "non-ASCII server and local paths pass through byte for byte");
+}
+
+TEST_CASE(testLocalPathRelativeMapping) {
+    const auto mappings = navidrome::parsePathMappings("=D:\\Music\n/music=E:\\Real\n");
+    check(navidrome::mapMediaPath("Artist/Album/01.flac", mappings, true) == "D:\\Music\\Artist\\Album\\01.flac",
+          "a relative server path goes under the mapping with no server side");
+    check(navidrome::mapMediaPath("/music/Artist/01.flac", mappings, true) == "E:\\Real\\Artist\\01.flac",
+          "an absolute path still uses its own mapping");
+    check(navidrome::mapMediaPath("/other/01.flac", mappings, true).empty(),
+          "the relative mapping never catches an absolute path");
+    check(navidrome::mapMediaPath("", mappings, true).empty(), "an empty path maps to nothing");
+    check(navidrome::mapMediaPath("Artist/../../x.flac", mappings, true).empty(),
+          "a '..' segment in a relative path is rejected");
+    check(navidrome::mapMediaPath("Artist/01.flac", navidrome::parsePathMappings("=/Volumes/Music"), false)
+              == "/Volumes/Music/Artist/01.flac",
+          "a POSIX target keeps forward slashes");
+    check(navidrome::mapMediaPath("Rock/01.flac", navidrome::parsePathMappings("=D:\\All\nRock=E:\\Rock"), true)
+              == "E:\\Rock\\01.flac",
+          "a relative server prefix wins over the catch-all line");
 }
 
 TEST_CASE(testLocalPathRealPathDetection) {

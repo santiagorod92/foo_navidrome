@@ -72,8 +72,9 @@ private:
                      ES_WANTRETURN | ES_LEFT, IDC_LP_MAP);
         m_example = make(L"STATIC", trw("e.g. /music=D:\\Music").c_str(), SS_LEFT | SS_NOPREFIX);
         m_hint = make(L"STATIC",
-            trw("Requires Report Real Path on the server and the music files reachable from this computer. "
-                "A track whose file exists plays from it; everything else streams. Longest server "
+            trw("On Navidrome, turn on Report Real Path. For a server that sends paths relative to its "
+                "music folder (LMS, gonic), add a line that starts with = followed by that folder on this "
+                "computer. A track whose file exists plays from it; everything else streams. Longest server "
                 "prefix wins.").c_str(), SS_LEFT | SS_NOPREFIX);
         load();
         m_darkMode.AddDialogWithControls(*this);

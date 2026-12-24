@@ -1,5 +1,6 @@
 #pragma once
 
+#include "I18n.h"
 #include "OfflineCache.h"
 #include "SubsonicModels.h"
 #include "TrackUri.h"
@@ -54,8 +55,41 @@ inline std::string libraryTrackFolder(const Song& s) {
     return sanitizeFileName(artist) + "/" + sanitizeFileName(album) + "/";
 }
 
+enum class LibraryPathStyle : int { Tags = 0, Server = 1 };
+
+struct LibraryPathStyleOption { const char* label; LibraryPathStyle value; };
+
+inline const std::vector<LibraryPathStyleOption>& libraryPathStyleOptions() {
+    static const std::vector<LibraryPathStyleOption> k = {
+        { N_("Album artist / Album / Track"), LibraryPathStyle::Tags },
+        { N_("Server path"),                  LibraryPathStyle::Server },
+    };
+    return k;
+}
+
+inline LibraryPathStyle libraryPathStyleFromInt(long long v) {
+    return v == static_cast<int>(LibraryPathStyle::Server) ? LibraryPathStyle::Server : LibraryPathStyle::Tags;
+}
+
+inline std::string libraryServerPath(const std::string& serverPath) {
+    std::string out;
+    std::size_t start = 0;
+    while (start <= serverPath.size()) {
+        std::size_t end = start;
+        while (end < serverPath.size() && serverPath[end] != '/' && serverPath[end] != '\\') ++end;
+        const std::string segment = serverPath.substr(start, end - start);
+        if (!segment.empty() && segment != "." && segment != "..") {
+            if (!out.empty()) out += '/';
+            out += sanitizeFileName(segment);
+        }
+        start = end + 1;
+    }
+    return out;
+}
+
 inline std::vector<std::pair<std::string, std::string>> libraryEntries(
-        const std::string& root, const std::vector<std::pair<Song, std::string>>& songs) {
+        const std::string& root, const std::vector<std::pair<Song, std::string>>& songs,
+        LibraryPathStyle style = LibraryPathStyle::Tags) {
     std::vector<std::pair<std::string, std::string>> out;
     std::set<std::string> used;
     std::set<std::string> multiDiscFolders;
@@ -63,9 +97,14 @@ inline std::vector<std::pair<std::string, std::string>> libraryEntries(
         if (!uri.empty() && song.tags.discNumber > 1) multiDiscFolders.insert(libraryTrackFolder(song));
     for (const auto& [song, uri] : songs) {
         if (uri.empty()) continue;
-        const std::string relFolder = libraryTrackFolder(song);
-        const std::string folder = root + relFolder;
-        const std::string file = libraryTrackFileName(song, multiDiscFolders.count(relFolder) > 0);
+        std::string relPath = style == LibraryPathStyle::Server ? libraryServerPath(song.path) : std::string();
+        if (relPath.empty()) {
+            const std::string relFolder = libraryTrackFolder(song);
+            relPath = relFolder + libraryTrackFileName(song, multiDiscFolders.count(relFolder) > 0);
+        }
+        const std::size_t slash = relPath.rfind('/');
+        const std::string folder = root + (slash == std::string::npos ? std::string() : relPath.substr(0, slash + 1));
+        const std::string file = slash == std::string::npos ? relPath : relPath.substr(slash + 1);
         std::string path = folder + file;
         for (int n = 2; used.count(path); ++n) {
             const std::size_t dot = file.rfind('.');

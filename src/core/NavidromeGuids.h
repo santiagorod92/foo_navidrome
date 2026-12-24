@@ -65,5 +65,6 @@ inline constexpr GUID cfgLocalPaths             = make(0x0b, 0x02);
 inline constexpr GUID localPrefsPage            = make(0x0b, 0x03);
 inline constexpr GUID cfgLyricsMetadata         = make(0x0c, 0x01);
 inline constexpr GUID cfgLyricsTranslationLayout = make(0x0c, 0x02);
+inline constexpr GUID cfgLibraryPathStyle       = make(0x0d, 0x01);
 
 }

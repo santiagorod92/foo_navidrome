@@ -10,6 +10,7 @@
 #include "../../core/NavidromeSettings.h"
 #include "../../core/NavidromeLibraryPlatform.h"
 #include "../../core/LastFm.h"
+#include "../../core/LibraryIndex.h"
 #include "BrowserPrompts.h"
 #include "EsLyricBridge.h"
 #include "WinUi.h"
@@ -207,6 +208,7 @@ public:
         CheckDlgButton(IDC_SCROBBLE, BST_CHECKED);
         CheckDlgButton(IDC_LYRICS_META, BST_UNCHECKED);
         m_translation.SetCurSel(0);
+        m_libraryPath.SetCurSel(0);
         CheckDlgButton(IDC_VERBOSE, BST_UNCHECKED);
         m_format.SetCurSel(0);
         m_bitrate.SetCurSel(0);
@@ -241,6 +243,7 @@ public:
         COMMAND_HANDLER_EX(IDC_BITRATE, CBN_SELCHANGE, OnChanged)
         COMMAND_HANDLER_EX(IDC_LANGUAGE, CBN_SELCHANGE, OnChanged)
         COMMAND_HANDLER_EX(IDC_TRANSLATION, CBN_SELCHANGE, OnChanged)
+        COMMAND_HANDLER_EX(IDC_LIBRARY_PATH, CBN_SELCHANGE, OnChanged)
         COMMAND_HANDLER_EX(IDC_LASTFM_KEY, EN_CHANGE, OnChanged)
         COMMAND_HANDLER_EX(IDC_RESCAN, BN_CLICKED, OnRescan)
         COMMAND_HANDLER_EX(IDC_DIAG, BN_CLICKED, OnCopyDiagnostics)
@@ -359,7 +362,8 @@ private:
            IDC_HEADERS=1006, IDC_SCROBBLE=1007, IDC_FORMAT=1008, IDC_BITRATE=1009,
            IDC_RESCAN=1010, IDC_SCAN_STATUS=1011, IDC_DIAG=1012, IDC_LOGDIR=1013,
            IDC_DIAG_STATUS=1014, IDC_LANGUAGE=1015, IDC_PROFILE=1016, IDC_PROFILE_ADD=1017,
-           IDC_PROFILE_REMOVE=1018, IDC_LASTFM_KEY=1019, IDC_VERBOSE=1020, IDC_LYRICS_META=1021, IDC_TRANSLATION=1022 };
+           IDC_PROFILE_REMOVE=1018, IDC_LASTFM_KEY=1019, IDC_VERBOSE=1020, IDC_LYRICS_META=1021, IDC_TRANSLATION=1022,
+           IDC_LIBRARY_PATH=1023 };
 
     static constexpr UINT WM_TEST_RESULT = WM_USER + 200;
     static constexpr UINT WM_SCAN_STATUS = WM_USER + 201;
@@ -393,6 +397,7 @@ private:
         HWND lblLang = make(L"STATIC", trw("Language:").c_str(), 0);
         HWND lblLastFm = make(L"STATIC", trw("Last.fm API key:").c_str(), 0);
         HWND lblTrans = make(L"STATIC", trw("Translations:").c_str(), 0);
+        HWND lblLibPath = make(L"STATIC", trw("Library paths:").c_str(), 0);
 
         const DWORD editSty = WS_BORDER|WS_TABSTOP|ES_AUTOHSCROLL;
         HWND url  = make(L"EDIT", L"", editSty, IDC_URL);
@@ -446,6 +451,13 @@ private:
         HWND lastFm = make(L"EDIT", L"", editSty|ES_PASSWORD, IDC_LASTFM_KEY);
         HWND lastFmHint = make(L"STATIC", trw("Optional. Fills in artist biographies the server has none for.").c_str(), SS_LEFT|SS_NOPREFIX);
 
+        m_libraryPath.Create(*this, CWindow::rcDefault, nullptr,
+            WS_CHILD|WS_VISIBLE|WS_TABSTOP|WS_VSCROLL|CBS_DROPDOWNLIST, 0, IDC_LIBRARY_PATH);
+        m_libraryPath.SetFont(f);
+        for (const auto& opt : navidrome::libraryPathStyleOptions())
+            m_libraryPath.AddString(trw(opt.label).c_str());
+        HWND libPathHint = make(L"STATIC", trw("File names in the navidrome:// Media Library folder. Applies at its next rescan.").c_str(), SS_LEFT|SS_NOPREFIX);
+
         HWND rescan = make(L"BUTTON", trw("Rescan").c_str(), WS_TABSTOP|BS_PUSHBUTTON, IDC_RESCAN);
         HWND scanSt = make(L"STATIC", L"", SS_LEFT|SS_ENDELLIPSIS, IDC_SCAN_STATUS);
 
@@ -474,7 +486,7 @@ private:
         const int step  = rowH + s(8);
         const int pad = s(8), gap = s(8);
         int labelW = 0;
-        for (HWND l : { lblProf, lblUrl, lblUser, lblPass, lblFmt, lblRate, lblLang, lblLastFm, lblTrans })
+        for (HWND l : { lblProf, lblUrl, lblUser, lblPass, lblFmt, lblRate, lblLang, lblLastFm, lblTrans, lblLibPath })
             labelW = (std::max)(labelW, textWidth(l));
         const int x = pad + labelW + gap;
         const int fieldW = s(300), statusW = s(240);
@@ -526,6 +538,13 @@ private:
         place(langHint, x, y, textWidth(langHint) + s(4), lineH);       y += lineH + s(8);
         label(lblLastFm, y); place(lastFm, x, y, fieldW, rowH);       y += rowH + s(4);
         place(lastFmHint, x, y, textWidth(lastFmHint) + s(4), lineH);   y += lineH + s(8);
+        label(lblLibPath, y); place(m_libraryPath, x, y, s(240), s(220)); y += rowH + s(4);
+        {
+            CRect pageRect;
+            GetClientRect(&pageRect);
+            place(libPathHint, x, y, (std::max)(s(300), pageRect.Width() - x - pad), lineH * 2);
+        }
+        y += lineH * 2 + s(8);
         y += s(6);
         section(librarySection, y);                           y += step;
         buttonWithStatus(rescan, scanSt, y);                  y += step + s(6);
@@ -624,6 +643,7 @@ private:
         CheckDlgButton(IDC_SCROBBLE, navidrome::cfg_scrobble.get() ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(IDC_LYRICS_META, navidrome::cfg_lyrics_metadata.get() ? BST_CHECKED : BST_UNCHECKED);
         m_translation.SetCurSel(static_cast<int>(navidrome::lyricsTranslationLayoutFromInt(navidrome::cfg_lyrics_translation_layout.get())));
+        m_libraryPath.SetCurSel(static_cast<int>(navidrome::libraryPathStyleFromInt(navidrome::cfg_library_path_style.get())));
         CheckDlgButton(IDC_VERBOSE, navidrome::verboseLoggingEnabled() ? BST_CHECKED : BST_UNCHECKED);
 
         std::string format = navidrome::cfg_stream_format.get().c_str();
@@ -661,6 +681,14 @@ private:
             && navidrome::cfg_lyrics_translation_layout.get() != static_cast<int>(layouts[ti].value)) {
             navidrome::cfg_lyrics_translation_layout.set(static_cast<int>(layouts[ti].value));
             NAVIDROME_LOG("Lyrics", "translation layout set to " + std::to_string(ti));
+        }
+        const int pi = m_libraryPath.GetCurSel();
+        const auto& styles = navidrome::libraryPathStyleOptions();
+        if (pi >= 0 && static_cast<std::size_t>(pi) < styles.size()
+            && navidrome::cfg_library_path_style.get() != static_cast<int>(styles[pi].value)) {
+            navidrome::cfg_library_path_style.set(static_cast<int>(styles[pi].value));
+            NAVIDROME_LOG("Library", std::string("Media Library paths set to ")
+                          + (styles[pi].value == navidrome::LibraryPathStyle::Server ? "server paths" : "tags"));
         }
         navidrome::setVerboseLogging(IsDlgButtonChecked(IDC_VERBOSE) == BST_CHECKED);
         navidrome::cfg_lastfm_api_key.set(navidrome::lastfm::trimSpaces(getText(IDC_LASTFM_KEY)).c_str());
@@ -791,7 +819,7 @@ private:
         return 0;
     }
 
-    CComboBox m_format, m_bitrate, m_language, m_profile, m_translation;
+    CComboBox m_format, m_bitrate, m_language, m_profile, m_translation, m_libraryPath;
     HWND m_credit[2] = {};
     CFont m_sectionFont;
     int  m_minCreditY = 0;
