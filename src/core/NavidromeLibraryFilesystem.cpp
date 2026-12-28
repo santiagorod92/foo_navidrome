@@ -90,7 +90,7 @@ public:
         if (position != 0) throw exception_io_seek_out_of_range();
     }
     bool can_seek() override { return true; }
-    bool get_content_type(pfc::string_base&) override { return false; }
+    bool get_content_type(pfc::string_base& out) override { out = navidrome::kTrackContentType; return true; }
     void reopen(abort_callback&) override {}
     bool is_remote() override { return false; }
     t_filestats2 get_stats2(uint32_t, abort_callback&) override { return m_stats; }
@@ -115,7 +115,7 @@ public:
         return get_canonical_path(path, out);
     }
 
-    bool supports_content_types() override { return false; }
+    bool supports_content_types() override { return true; }
     char pathSeparator() override { return '/'; }
 
     t_filestats2 getStatsOpportunist(const char* path) override {
