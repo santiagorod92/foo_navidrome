@@ -6,6 +6,7 @@
 #include "SubsonicTypes.h"
 #include <SDK/input_impl.h>
 #include <SDK/skipTrack.h>
+#include <cstring>
 #include <string>
 
 namespace {
@@ -48,7 +49,9 @@ public:
     void retag(const file_info&, abort_callback&) { throw exception_tagging_unsupported(); }
     void remove_tags(abort_callback&)             { throw exception_tagging_unsupported(); }
 
-    static bool g_is_our_content_type(const char*) { return false; }
+    static bool g_is_our_content_type(const char* p_type) {
+        return p_type && std::strcmp(p_type, navidrome::kTrackContentType) == 0;
+    }
     static bool g_is_our_path(const char* p_path, const char*) {
         return navidrome::isNavidromeTrackPath(p_path);
     }
