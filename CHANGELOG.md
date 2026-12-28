@@ -1,3 +1,12 @@
+## [1.51.2](https://github.com/santiagorod92/foo_navidrome/compare/v1.51.1...v1.51.2) (2026-12-28)
+
+### Fixed
+- **Media Library tracks always go to the Navidrome decoder** ([#67](https://github.com/santiagorod92/foo_navidrome/pull/67)).
+  A track from the `navidrome://` folder keeps its file extension, so when Navidrome sat below
+  another decoder in **Preferences › Playback › Decoding**, foobar2000 could hand the track to the
+  decoder matching that extension (Windows' WMA decoder, for one) and playback failed. Navidrome's
+  decoder now takes these tracks whatever the order.
+
 ## [1.51.1](https://github.com/santiagorod92/foo_navidrome/compare/v1.51.0...v1.51.1) (2026-12-24)
 
 ### Fixed
