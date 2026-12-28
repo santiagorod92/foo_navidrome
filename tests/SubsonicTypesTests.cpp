@@ -101,6 +101,12 @@ TEST_CASE(testTranscodeParams) {
         "transcoding wins over the track's codec for the decoder hint");
     check(effectiveStreamSuffix("mp3", "").empty() == false,
         "transcoding supplies a codec even when the track has none");
+
+    using navidrome::streamNeedsLocalFile;
+    check(streamNeedsLocalFile("wma") && streamNeedsLocalFile("WMA") && streamNeedsLocalFile("asf"),
+        "Windows Media streams are handed over as a local file");
+    check(!streamNeedsLocalFile("flac") && !streamNeedsLocalFile("mp3") && !streamNeedsLocalFile(""),
+        "other streams stay remote");
 }
 
 TEST_CASE(testFileNames) {

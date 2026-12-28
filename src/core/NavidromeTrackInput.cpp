@@ -42,6 +42,29 @@
 #include <mutex>
 #include <thread>
 
+namespace {
+class stream_as_local_file : public file {
+public:
+    explicit stream_as_local_file(file::ptr f) : m_file(std::move(f)) {}
+    t_size read(void* p, t_size n, abort_callback& a) override { return m_file->read(p, n, a); }
+    void write(const void*, t_size, abort_callback&) override { throw exception_io_denied(); }
+    t_filesize get_size(abort_callback& a) override { return m_file->get_size(a); }
+    t_filesize get_position(abort_callback& a) override { return m_file->get_position(a); }
+    void resize(t_filesize, abort_callback&) override { throw exception_io_denied(); }
+    void seek(t_filesize pos, abort_callback& a) override { m_file->seek(pos, a); }
+    bool can_seek() override { return m_file->can_seek(); }
+    bool get_content_type(pfc::string_base&) override { return false; }
+    bool is_in_memory() override { return m_file->is_in_memory(); }
+    void on_idle(abort_callback& a) override { m_file->on_idle(a); }
+    t_filetimestamp get_timestamp(abort_callback& a) override { return m_file->get_timestamp(a); }
+    void reopen(abort_callback& a) override { m_file->reopen(a); }
+    bool is_remote() override { return false; }
+
+private:
+    const file::ptr m_file;
+};
+}
+
 void navidrome::applyTrackInfo(const TrackURI& t, file_info& info) {
     for (const auto& f : trackMetaFields(t)) info.meta_add(f.first.c_str(), f.second.c_str());
     const double length = playableLength(t);
@@ -258,17 +281,20 @@ void navidrome::TrackDecoder::openAt(double offsetSeconds, abort_callback& abort
     }
     NAVIDROME_LOG("Input", "stream URL = " + dbg::scrubAuth(url));
 
+    const std::string effSuffix = effectiveStreamSuffix(cfg_stream_format.get().c_str(), m_track.suffix);
+    const bool asLocalFile = streamNeedsLocalFile(effSuffix);
     file::ptr httpFile;
     const auto headers = parseHeaderLines(cfg_custom_headers.get().c_str());
-    if (!headers.empty()) {
+    if (!headers.empty() || asLocalFile) {
         NAVIDROME_LOG("Input", "opening stream ourselves with "
-                      + std::to_string(headers.size()) + " custom header(s)");
+                      + std::to_string(headers.size()) + " custom header(s)"
+                      + (asLocalFile ? ", handed over as a local file" : ""));
         http_request::ptr req = http_client::get()->create_request("GET");
         for (const auto& h : headers) req->add_header(h.c_str());
         httpFile = req->run(url.c_str(), abort);
+        if (asLocalFile) httpFile = fb2k::service_new<stream_as_local_file>(httpFile);
     }
 
-    const std::string effSuffix = effectiveStreamSuffix(cfg_stream_format.get().c_str(), m_track.suffix);
     std::string hint = url;
     if (httpFile.is_valid() && !effSuffix.empty()) hint = "track." + effSuffix;
 

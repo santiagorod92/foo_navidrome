@@ -1,3 +1,10 @@
+## [1.51.3](https://github.com/santiagorod92/foo_navidrome/compare/v1.51.2...v1.51.3) (2026-12-28)
+
+### Fixed
+- **WMA tracks play on Windows.** A `.wma` track from the server failed with *IWMReader::Open failed*,
+  whether it came from the browser, a playlist or the Media Library folder: foobar2000's Windows
+  Media decoder doesn't read network streams. The stream is now handed to it like a local file.
+
 ## [1.51.2](https://github.com/santiagorod92/foo_navidrome/compare/v1.51.1...v1.51.2) (2026-12-28)
 
 ### Fixed

@@ -102,6 +102,12 @@ inline std::string effectiveStreamSuffix(const std::string& format,
     return format;
 }
 
+inline bool streamNeedsLocalFile(const std::string& suffix) {
+    std::string s = suffix;
+    for (char& c : s) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    return s == "wma" || s == "asf";
+}
+
 inline double scrobbleSubmitThreshold(double trackLength) {
     if (trackLength <= 0.0) return 240.0;
     double half = trackLength * 0.5;
