@@ -19,8 +19,8 @@ JOBS="$(sysctl -n hw.ncpu)"
 HELPER="$(dirname "$0")/win-build-mac-cc1.sh"
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
-[ -x "$LLVM/clang-cl" ] || fail "clang-cl missing — run setup-mac-toolchain.sh"
-[ -x "$LLD/lld-link" ] || fail "lld-link missing — run setup-mac-toolchain.sh"
+[ -x "$LLVM/clang-cl" ] || fail "clang-cl missing — run make setup"
+[ -x "$LLD/lld-link" ] || fail "lld-link missing — run make setup"
 [ -f "$SDK_ROOT/helpers/foobar2000+atl.h" ] || fail "SDK not at $SDK_ROOT"
 [ -f "$XWIN/crt/include/atlbase.h" ] || fail "xwin SDK (ATL) not at $XWIN"
 [ -f "$WTL/atlapp.h" ] || fail "WTL not at $WTL"

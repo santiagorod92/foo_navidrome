@@ -1,0 +1,624 @@
+# Developing foo_navidrome
+
+Building on macOS, Windows and Linux, the helper scripts, the code layout, and how to contribute and release. For a one-time machine setup, run `mise run setup` (see [Development environment](#development-environment)).
+
+## Building on macOS
+
+### Prerequisites
+
+- [foobar2000 v2 for Mac](https://www.foobar2000.org/mac)
+- Xcode 15+ (developed with 15.4; the component targets macOS 12.0+)
+- foobar2000 SDK `SDK-2026-09-16` or newer — source the SDK subdirs and `pfc/` from [reupen/foobar2000-sdk-unmodified](https://github.com/reupen/foobar2000-sdk-unmodified) (an unmodified mirror of the official SDK; crucially it ships `helpers-mac/`, which the macOS build needs and some other mirrors omit). Arrange them as siblings of this repo:
+
+```
+foobar2000/
+  SDK/
+  helpers/
+  helpers-mac/                  ← macOS only (NSView+embed.m); from the reupen mirror
+  shared/
+  foobar2000_component_client/
+  foo_navidrome/                ← this repo
+pfc/                            ← sibling of foobar2000/ (also from the reupen mirror)
+```
+
+The expected layout relative to `foo_navidrome/`:
+
+```
+../SDK/
+../helpers/
+../shared/
+../foobar2000_component_client/
+../../pfc/
+```
+
+> If `pfc` is in a different location, create a symlink:
+> ```bash
+> ln -s /path/to/pfc /path/to/personal/pfc
+> ```
+
+### Build steps
+
+The fastest dev loop is `./scripts/mac-dev-build.sh` — runs `xcodebuild` and installs to
+your local foobar2000. The build is stamped with `git describe` (e.g. `1.21.2-dev.3+2a46400`),
+so *Preferences › Components* tells a local build from a release:
+
+```bash
+./scripts/mac-dev-build.sh   # build + install (see Scripts for --patch/--minor/… flags)
+```
+
+Restart foobar2000 after the script finishes to pick up the new version.
+
+If you prefer Xcode directly:
+
+1. Open `foo_navidrome.xcworkspace` in Xcode
+2. Select the **`foo_navidrome`** scheme (top-left scheme selector)
+3. Build: **Product › Build** or `Cmd+B`
+4. Run the install script:
+   ```bash
+   ./scripts/install-macos.sh
+   ```
+5. Restart foobar2000
+
+### Unit tests
+
+`make mac-test` builds and runs the shared logic test suite
+(`tests/*.cpp`, one file per shared module — covers `SubsonicTypes.h`,
+`SubsonicCore`, the browser model and `src/core/MediaEnrichmentLogic.cpp`) with a
+plain `clang++`, no Xcode or SDK needed. It is the same suite the Windows CI runs; `release.yml` runs it on
+the macOS runner before every `xcodebuild`. On Linux the equivalent is
+`make test` (clang-cl + Wine).
+
+`mac-dev-build.sh` and `win-build-local.sh` **run this suite before building the
+component** and abort on failure — pass `--no-test` to skip. All paths call
+`scripts/run-unit-tests.sh`, the one place the compile command lives.
+
+The same script first runs `make i18n-check` (`scripts/i18n-check.py`): every
+UI string wrapped in `tr()` / `trf()` / `trw()` / `NDTr()` / `N_()` must have a
+row in the translation table (`src/core/I18nTable.cpp`) with text for every
+language, or the run fails and lists what's missing (`make i18n-missing` prints
+just the keys, `make i18n-missing ARGS=ja` only those missing in one language).
+Each row is the English key followed by one string per language, in the order of
+`kLanguages` in `src/core/I18n.h`. Adding a language = a `Language` value, a
+`kLanguages` entry and one more string in every row.
+
+No Xcode, only the Command Line Tools? `make mac-syntax` compiles the shared SDK
+glue and every macOS `.mm` file against the foobar2000 SDK with `-fsyntax-only`
+(no link, no bundle), which catches compile errors before a VM or CI build.
+
+## Building on Windows
+
+### Prerequisites
+
+- [foobar2000 v2 for Windows](https://www.foobar2000.org/)
+- Visual Studio 2026 (*Desktop development with C++* workload, MSVC v145 toolset + ATL, plus the ARM64EC tools for that build; the project builds as C++20 with the static CRT)
+- foobar2000 SDK `SDK-2026-09-16` or newer — same directory layout as above
+
+### Build steps
+
+1. Open `src/platform/win/foo_navidrome.vcxproj` in Visual Studio
+2. Update the `<ProjectReference>` GUIDs in the `.vcxproj` to match your local SDK project GUIDs
+3. Build in **Release | x64** configuration (the `.vcxproj` also defines **Win32** and **ARM64EC** if you need those binaries; CI builds all three)
+4. Copy `foo_navidrome.dll` to your foobar2000 components folder:
+   ```
+   %APPDATA%\foobar2000\user-components\foo_navidrome\
+   ```
+5. Restart foobar2000
+
+> CI builds all three Windows arches (x86, x64, ARM64EC) and merges them with the
+> macOS bundle into one `foo_navidrome_<version>.fb2k-component` per release.
+> No Windows machine? **Cross-compile the x64 DLL on Linux** (see below), or run
+> `./scripts/win-test.sh` to build on a GitHub Actions Windows runner (real
+> MSVC/MSBuild) and download the artifact.
+
+## Building on Linux (Wine)
+
+foobar2000 has no native Linux build, but it runs well under **Wine** (it *is* the
+Windows build). This repo can **cross-compile the Windows x64 component natively on
+Linux** with `clang-cl` + `lld-link` — no MSVC and no Wine needed for the build
+itself; Wine only runs foobar2000.
+
+### Prerequisites
+
+- foobar2000 for Windows installed under Wine (e.g. the AUR `foobar2000` package)
+- `llvm`, `clang`, `lld` (provide `clang-cl` / `lld-link`), plus `git`, `curl`, `unzip`, `zip`
+
+### One-time toolchain setup
+
+```bash
+mise run setup   # or make setup without mise
+```
+
+Installs the LLVM toolchain, fetches the Windows SDK/CRT/**ATL** via
+[`xwin`](https://github.com/Jake-Shadle/xwin), downloads [WTL](https://sourceforge.net/projects/wtl/),
+and clones the foobar2000 SDK into the sibling layout (`../foobar2000`, `../pfc`, `../libPPUI`)
+(see [Development environment](#development-environment)).
+
+### Build + install loop
+
+```bash
+./scripts/win-build-local.sh   # cross-compile + install into the Wine foobar2000 (see Scripts for --launch/--clean)
+```
+
+The DLL is installed to `~/.foobar2000/profile/user-components-x64/foo_navidrome/`
+and a distributable `foo_navidrome_<version>_win-x64.fb2k-component` is written to the
+repo root. `scripts/install-windows.sh` handles the install + packaging and can be run
+standalone after a build.
+
+`./scripts/win-build-local.sh --x86` (`make win-build-x86`) builds the **32-bit** DLL
+instead, into `build-win-x86/`, packaged as `foo_navidrome_<version>_win-x86.fb2k-component`
+(DLL at the zip root, where 32-bit foobar2000 looks). It isn't installed into the x64 Wine
+foobar2000; set `FB2K_COMPONENTS` to a 32-bit foobar2000's `profile/user-components` to
+install it there.
+
+## Scripts
+
+All helper scripts live in [`scripts/`](../scripts/), grouped below by the OS you run
+them on. Note the cross-platform twist: this project is currently developed on
+**Linux**, and the **Windows component is built from Linux** (foobar2000 runs under
+Wine; the DLL is cross-compiled with clang-cl) — so the "Windows" scripts run on a
+Linux host. A *native* Windows build uses Visual Studio directly and needs no scripts.
+
+A root [`Makefile`](../Makefile) wraps the most common ones as `make` targets — run
+`make help` for the full list. It's a thin convenience wrapper; the scripts below
+remain the source of truth. Highlights:
+
+Targets follow an `<os>-<action>` naming scheme — `win-*` for the Linux
+cross-compile, `mac-*` for the native macOS build, `mac-vm-*` for the macOS-on-Linux VM
+flow, `win11-*` for the Windows-11-on-Linux VM flow and `win11-arm-*` for the same VM on an
+Apple Silicon Mac.
+
+```bash
+make test          # Linux: fast clang-cl+wine build/run of the unit tests
+make mac-test       # macOS: native clang++ build/run of the SAME test suite
+make mac-syntax     # macOS without Xcode: compile-check the component sources against the SDK
+make i18n-check     # every UI string is translated into every language
+make win-build      # Linux: cross-compile the Windows x64 component
+make win-build-launch  # …same, then relaunch Wine foobar2000
+make win-logs       # follow the colourised component debug log (Wine)
+make win-install     # Linux: install the built DLL + package the .fb2k-component
+make win-test ARGS="--launch"   # dispatch a build-windows.yml run on GH, install, relaunch
+make mac-build      # macOS: bump patch, xcodebuild Release, install
+make mac-logs       # follow the colourised component debug log (macOS)
+make mac-release    # macOS: bump, build, install, package, gh release create
+make mac-ci-build VERSION=1.11.0     # hermetic macOS CI build
+make win-build-mac   # macOS: cross-compile the Windows x64 DLL
+make win11-arm-up    # macOS (Apple Silicon): Windows 11 ARM VM (QEMU + HVF); make win11-arm-web for its screen
+make mac-vm-release  # macOS-on-Linux VM (../macos-devbox): deploy the latest release, relaunch
+make win11-smoke     # Windows 11 VM on Linux (../windows-devbox): build, deploy, UI smoke test
+```
+
+### Linux — build & test the Windows component (current dev environment)
+
+| Command | What it does |
+|---------|--------------|
+| `mise run setup` / `make setup` | One-time setup: install `clang-cl`/`lld-link`, fetch the Windows SDK/CRT/ATL (via xwin) + WTL, clone the SDK siblings |
+| `./scripts/win-build-local.sh` | Cross-compile the x64 DLL and install it into the Wine foobar2000 |
+| `./scripts/win-build-local.sh --launch` | …same, then relaunch foobar2000 |
+| `./scripts/win-build-local.sh --clean` | Wipe the object cache and rebuild from scratch |
+| `./scripts/ui-test.sh <wine\|win11\|mac> <scenario>` | One UI test driver for every platform: `smoke`, `playqueue`, `search`, `cui`, `prefs PAGE`; `./scripts/ui-test.sh compare <scenario> wine win11 mac` runs one on several platforms and prints a step matrix (`make ui-compare ARGS=…`, `PARALLEL=1` for all at once). The Wine smoke (`make win-ui-smoke`): opens the browser, expands an artist, plays an album, then checks the debug log, the process and a screenshot in `build/ui-test/`. Other subcommands drive it by hand: `click`, `key`, `wait`, `shot` |
+| `./scripts/navidrome-logs.sh` | Follow the local debug log, colourised by level/tag (run in a second pane; also `make win-logs` / `make mac-logs`) |
+| `./scripts/install-windows.sh` | Install an already-built DLL + package the `.fb2k-component` (called by `win-build-local.sh`; `--new-release` to publish) |
+| `./scripts/win-test.sh` | Build the DLL on a GitHub Actions Windows runner (real MSVC/MSBuild), download the artifact, install it locally |
+
+Both local dev builds (`win-build-local.sh`, `mac-dev-build.sh` — but **not**
+`--new-release` or CI) define `NAVIDROME_DEBUG_LOG`, so the component writes structured
+traces (HTTP requests with auth values redacted, Subsonic status errors, input
+decode steps, UI actions) to `/tmp/foo_navidrome_debug.log` (Wine writes it via
+`Z:\tmp`). The build clears that file and marks it with the version; `make
+win-logs` / `make mac-logs` (`scripts/navidrome-logs.sh`) tail it live. Release / CI
+builds never define the flag — the tracing compiles to nothing.
+
+Each line is `HH:MM:SS.mmm  LEVEL  TAG  [tNNNN] message`, where `tNNNN` is a
+short per-thread id so interleaved lines from background workers can be told
+apart. `NAVIDROME_TIMER` also emits `<label> took <n>ms` when its scope exits
+(HTTP requests are timed this way). Three environment knobs are read once at the
+first log line — no rebuild:
+
+| Variable | Effect |
+|---|---|
+| `NAVIDROME_LOG_LEVEL` | `INFO` (default) · `WARN` · `ERROR` — drop lines below the threshold |
+| `NAVIDROME_LOG_TAGS` | comma list, e.g. `HTTP,Input` — when set, only those tags are written |
+| `NAVIDROME_LOG_MAX_MB` | integer (default `8`) — truncate the file at process start if it is already larger |
+
+Both HTTP clients classify every failure into a shared `navidrome::ErrorKind`
+(`Auth` / `NotFound` / `Timeout` / `Network` / `Tls` / `RateLimited` /
+`ServerError` / `Parse` / …), retry the transient kinds up to 3× with jittered
+backoff, and expose the classified outcome via `lastError()` so a caller can
+tell "credentials rejected" from "connection reset" without string-matching.
+
+### macOS — build & install the native Mac component
+
+| Command | What it does |
+|---------|--------------|
+| `./scripts/mac-dev-build.sh` | `xcodebuild` Release, install locally (version = `git describe`, no bump) |
+| `./scripts/mac-dev-build.sh --patch` · `--minor` · `--major` | Stamp the last release tag + 1 (patch / minor / major) |
+| `./scripts/mac-dev-build.sh --no-bump` | Same as no flag (kept for old habits) |
+| `./scripts/mac-dev-build.sh --no-install` | Build only (skip install) |
+| `./scripts/mac-dev-build.sh --new-release` | With a bump flag: build, install, package, then create a GitHub release (no debug tracing — matches CI) |
+| `./scripts/install-macos.sh` | Install an already-built component + package the `.fb2k-component` (called by `mac-dev-build.sh`) |
+| `./scripts/navidrome-logs.sh` | Follow `/tmp/foo_navidrome_debug.log`, colourised (also `make mac-logs`; needs a build from `mac-dev-build.sh` without `--new-release`) |
+
+### macOS — build & test the *Windows* component in a Windows 11 ARM VM
+
+Same commands as the Windows 11 VM on Linux: one `make` target starts it and opens its
+screen in a browser tab. On a Mac the VM is QEMU with Apple's own hypervisor (Windows
+doesn't run in a container there: under colima's nested virtualization it hangs at
+boot). [dockur](https://github.com/dockur/windows-arm) is used once, in Docker, to
+download Windows 11 ARM from Microsoft and build its unattended setup. The DLL is
+cross-compiled on the Mac (`clang-cl` + `lld-link` + `xwin`); it's the x64 build, which
+Windows on ARM runs emulated.
+
+| Command | What it does |
+|---------|--------------|
+| `mise run setup` / `make setup` | One-time: Homebrew clang-cl/lld/xwin + WTL + the foobar2000 SDK in `~/.local/share/foo_navidrome-sdk` |
+| `brew install qemu colima docker` | One-time, for the VM: QEMU runs it, colima + Docker run dockur once |
+| `make win-build-mac` | Cross-compile `build-win-mac/foo_navidrome.dll` |
+| `make win11-arm` | Start the VM and open its screen at http://127.0.0.1:8006 (`VNC=0`: no browser). The first run downloads Windows (`win11-arm-prepare`, ~8 GB) and installs it unattended (~20-30 min) |
+| `make win11-arm-web` | Open the screen once it answers (also `win11-arm-open`; `win11-arm-vnc` = start + open) |
+| `make win11-arm-up` / `-down` | Start / stop the VM only; it runs under launchd, so closing the terminal doesn't stop it |
+| `make win11-arm-ssh` / `-logs` / `-status` / `-shot` | Shell in the guest (tester/tester), QEMU log, state, screenshot |
+| `make win11-arm-reset` | Delete the Windows disk; the next start installs again |
+| `make win11-arm-provision` | One-time after the install: your ssh key and foobar2000 (ARM build) in the guest. `FB2K_ARCH=x86` also installs a portable 32-bit foobar2000 in `C:\fb2k-x86` (profile copied from the ARM one) for x86 builds; with the same `FB2K_ARCH=x86`, `fb2k`, `seed` and `scripts/win11-arm.sh deploy <x86 dll>` use it |
+| `make win11-arm-seed` | Copy this Mac's foo_navidrome settings (server, account) into the guest; a server on your LAN is relayed through the Mac |
+| `make win11-arm-deploy` | Build the DLL and install it in the guest's foobar2000, then restart it |
+| `make win11-arm-fb2k ARGS='start\|stop\|cmd <menu command>'` / `win11-arm-log` | Drive foobar2000 in the guest's desktop session / read its `foo_navidrome.log` |
+| `make win11-arm-cfg ARGS="SQL"` | Change a guest setting in its `config.sqlite` (stops foobar2000 first) |
+| `make win11-arm-test` | Build the unit tests for Windows and run them in the guest |
+
+### Linux — runtime-test the *macOS* component in a local macOS VM
+
+No Mac needed. The VM is the sibling repo `../macos-devbox` (its `mvm` CLI): x86_64 macOS
+on QEMU/KVM ([dockur/macos](https://github.com/dockur/macos)), with the disk on a host
+bind mount, instant snapshots and a browser screen. The component comes from the CI
+release (a universal binary, so it has the x86_64 slice the guest needs) or a local
+`.fb2k-component`. It can also be built in the guest once Xcode is installed there. Needs
+a Linux host with `/dev/kvm`. Apple's macOS EULA only permits virtualization on Apple
+hardware. See [`scripts/mac-vm/README.md`](../scripts/mac-vm/README.md).
+
+| Command | What it does |
+|---------|--------------|
+| `make mac-vm [VNC=0]` | Boot the VM, open its screen (noVNC) in the browser, deploy the latest GitHub release, launch foobar2000 |
+| `make mac-vm-vnc` | Boot the VM (no-op if it's already up) and open its screen in the browser. Deploys nothing |
+| `make mac-vm-open` | Open the VM screen once macOS has booted (waits for the guest's sshd first) |
+| `make mac-vm-test [COMPONENT=…]` | Deploy a local `.fb2k-component` (default: newest in repo root), re-sign, relaunch |
+| `make mac-vm-smoke` | Build in the guest with the debug log, deploy, then run the scripted UI smoke test (open browser → expand artist → play album) with log/crash assertions and screenshots |
+| `make mac-vm-ui ARGS=…` | `ui-test.sh mac` without the build: `smoke [COMPONENT]`, `playqueue`, `browser`, `log 50` |
+| `make mac-vm-build[-test]` | Build in the guest with xcodebuild, pull the `.fb2k-component` back (then deploy) |
+| `make mac-vm-<cmd>` | Any `mvm` command: `-up`, `-down`, `-ssh`, `-shot`, `-snapshot ARGS=name`, … |
+
+### Linux — runtime-test the *Windows* component on real Windows 11
+
+Wine runs the component fine, but its GUI isn't Windows: it reports Dark Mode as unsupported,
+draws some controls differently and needs workarounds for DPI scaling. For those cases there's
+a real Windows 11 VM, the sibling repo `../windows-devbox` (its `wvm` CLI):
+[dockur/windows](https://github.com/dockur/windows) on QEMU/KVM, installed unattended (no
+clicks), with SSH, snapshots, a browser screen, VNC input and foobar2000 x64. The Wine targets
+above stay the fast loop. The guest's `Z:` is a host folder, so the debug build's log
+(`Z:\tmp\foo_navidrome_debug.log`) is read on the host as-is.
+
+| Command | What it does |
+|---------|--------------|
+| `make win11 [VNC=0]` | Boot the VM, open its screen (noVNC) in the browser, wait for the desktop, deploy the latest GitHub release |
+| `make win11-vnc` | Boot the VM (no-op if it's already up) and open its screen in the browser. Deploys nothing |
+| `make win11-open` | Open the VM screen once the container's web viewer answers |
+| `make win11-seed` | Copy foo_navidrome's settings (server, account, AudioMuse…) from the Wine profile into the VM's foobar2000 |
+| `make win11-test` | Cross-build the x64 DLL (debug log on), deploy it into the VM, relaunch |
+| `make win11-smoke` | Build, deploy, then run the scripted UI smoke test (open browser → expand artist → play album) with log/crash assertions and screenshots |
+| `make win11-ui ARGS=…` | `ui-test.sh win11` without the build: `smoke [DLL]`, `playqueue`, `search`, `cui`, `prefs radio`, `log 50` |
+| `make win11-logs` | Follow the guest's debug log |
+| `make win11-<cmd>` | Any `wvm` command: `-up`, `-down`, `-shot`, `-snapshot ARGS=name`, `-dpi ARGS=144`, `-theme ARGS=dark`, … |
+
+### CI (GitHub Actions — not run by hand)
+
+| Script | What it does |
+|--------|--------------|
+| `scripts/mac-ci-build.sh <version>` | macOS Release build + packaging, run by the release workflow's `build-mac` job (in parallel with the Windows builds) |
+| `scripts/release-package.sh <version>` | merges the prebuilt macOS component and Windows DLLs into the release asset, invoked by semantic-release during a release |
+
+The Windows CI build is driven by `.github/workflows/build-windows.yml` (MSBuild on a
+`windows-latest` runner) — no shell script involved.
+
+## Project Structure
+
+```
+foo_navidrome/
+├── src/
+│   ├── core/                               # Shared by both platforms — all logic lives here
+│   │   ├── main.cpp                        # Component version, advconfig switches, log init, Copy Diagnostics (SDK)
+│   │   ├── Navidrome*.cpp                  # SDK glue, one file per topic: Input, TrackInput, ArtExtractor, Scrobbler,
+│   │   │                                   #   BrowserEnqueue, PlaylistSync, Menus, AudioMuse, PlayQueue, Services, Settings
+│   │   ├── NavidromeGuids.h                # Every GUID the component registers
+│   │   ├── NavidromeSettings.h             # Shared cfg_* settings
+│   │   ├── stdafx.h                        # Shared precompiled/prefix header
+│   │   ├── SubsonicTypes.h                 # Data types, URI codec, JSON parser, Subsonic mappers (SDK-free)
+│   │   ├── SubsonicCore.h/.cpp             # Subsonic API core over IHttpTransport/ISettingsProvider (SDK-free)
+│   │   ├── CoreBrowserClient.h             # IBrowserClient over SubsonicCore, used by both platforms (SDK-free)
+│   │   ├── NavidromeBrowserModel.h/.cpp    # Browser tree model behind IBrowserClient (SDK-free)
+│   │   ├── NavidromeDebugLog.h             # NAVIDROME_LOG/WARN/ERR file logger
+│   │   ├── MediaEnrichmentLogic.h/.cpp     # Cover-art/URL/ESLyric-config helpers (SDK-free; MD5 is the only #ifdef)
+│   │   ├── NavidromeLibraryPlatform.h      # Seams each platform implements (core, client, cover bytes, open browser)
+│   │   └── Navidrome{Rating,Library,Lyrics}Service.h # Cross-component service contracts
+│   └── platform/
+│       ├── mac/                            # macOS: ObjC++ adapters + AppKit UI
+│       │   ├── SubsonicClient.h/.mm        #   NSURLSession transport over SubsonicCore
+│       │   ├── NavidromePlugin.mm          #   registration: main prefs page, library_viewer, ui_elements
+│       │   ├── Navidrome*PrefsController.mm #  Radio / Libraries / Browser Sections / AudioMuse-AI prefs pages
+│       │   ├── MacSubsonicBrowserClient.*  #   platform seams (core, client, cover bytes)
+│       │   ├── NavidromeBrowserController.*     # browser NSViewController
+│       │   ├── NavidromeLyricsController.*      # Navidrome Lyrics panel
+│       │   └── NavidromePreferencesController.* # main prefs NSViewController
+│       └── win/                            # Windows: Win32/ATL adapters + UI
+│           ├── foo_navidrome.vcxproj       #   Visual Studio project
+│           ├── stdafx.h/.cpp               #   Windows precompiled header
+│           ├── SubsonicClientWin.h/.cpp    #   WinHTTP transport over SubsonicCore
+│           ├── WinHttpClient.h/.cpp        #   the one WinHTTP request helper
+│           ├── NavidromePluginWin.cpp      #   main prefs page, Custom Headers window, Media Library page
+│           ├── *PrefsWin.cpp               #   Radio / Libraries / Browser Sections / AudioMuse-AI prefs pages
+│           ├── NavidromeLibraryServiceWin.cpp # platform seams (core, cover bytes)
+│           ├── BrowserWindow.h/.cpp        #   ATL browser window
+│           └── EsLyricBridge.* / EsLyricScript.h # ESLyric config + searcher script
+├── third_party/wtl/                # Vendored WTL headers (Windows builds)
+├── third_party/columns_ui-sdk/     # Vendored Columns UI SDK (0BSD; the Columns UI panel)
+├── tests/                          # cross-platform unit tests — Windows (vcxproj), Linux (make test), macOS (make mac-test)
+├── scripts/                        # build / install / toolchain helpers
+│   ├── mac-dev-build.sh            #   macOS dev loop (bump + xcodebuild + install)
+│   ├── mac-ci-build.sh             #   macOS CI build (called by semantic-release)
+│   ├── install-macos.sh            #   macOS install + package helper
+│   ├── dev-setup.sh                #   one-time machine setup (make setup / mise run setup)
+│   ├── win-build-local.sh          #   Linux: cross-compile the Windows DLL + install
+│   ├── component-sources.sh        #   Windows source list, parsed from the vcxproj
+│   ├── run-unit-tests.sh           #   build + run the unit tests (per-host toolchain; called by the build scripts)
+│   ├── navidrome-logs.sh           #   follow the colourised component debug log (win + mac)
+│   ├── install-windows.sh          #   Windows install + package helper
+│   └── win-test.sh                 #   build the Windows DLL on CI + install locally
+├── foo_navidrome.xcodeproj/        # Xcode project
+└── foo_navidrome.xcworkspace/      # Xcode workspace (includes SDK projects)
+```
+
+## Contributing
+
+Pull requests are welcome. This section is the fast path from a fresh clone to a merged change.
+
+### Development environment
+
+You don't need a Mac *and* a Windows PC to contribute. Any one of the setups below can build
+and run the component; CI builds every platform on each PR. For reference, this is what the
+project is developed and tested with today:
+
+| | Used for development | Minimum / notes |
+|---|---|---|
+| **Dev OS** | Linux ([Omarchy](https://omarchy.org), Arch-based) | macOS or Windows work too (see the table below) |
+| **foobar2000** | v2.26 for Windows (x64, under Wine 11 Staging) and v2 for Mac (latest) | v2.0+ (auto-skipping tracks deleted on the server needs 2.26) |
+| **foobar2000 SDK** | `SDK-2026-12-03-v2` from [reupen/foobar2000-sdk-unmodified](https://github.com/reupen/foobar2000-sdk-unmodified) (CI clones the latest tag) | `SDK-2026-09-16` or newer: it adds `skipTrack.h` and requires C++20 |
+| **C++ standard** | C++20 for the component, C++17 for the SDK-free unit tests | |
+| **Windows compiler** | clang-cl / lld-link (LLVM 22) cross-compiling on Linux | Visual Studio 2026 (MSVC toolset **v145**, *Desktop development with C++* + ATL, static CRT); this is what CI uses (`windows-2025` runner) |
+| **Windows SDK / CRT / ATL** | Windows SDK 10.0.26100 + MSVC CRT/ATL, fetched by [xwin](https://github.com/Jake-Shadle/xwin) 0.10.0 | whatever VS 2026 installs |
+| **WTL** | [WTL 10](https://sourceforge.net/projects/wtl/) (10.01 vendored in `third_party/wtl/` for CI; `make setup` fetches 10.0.10320) | WTL 10 |
+| **Columns UI SDK** | [reupen/columns_ui-sdk](https://github.com/reupen/columns_ui-sdk) 8.1.0, vendored in `third_party/columns_ui-sdk/` (`VERSION` = commit); only `ui_extension.cpp` is compiled in | nothing to install; tested against Columns UI 3.7.0 |
+| **macOS toolchain** | Xcode 15.4 (macOS 14.5 SDK) | Xcode 15+; deployment target **macOS 12.0** |
+| **Runtime testing** | Wine (fast loop), a Windows 11 VM ([dockur/windows](https://github.com/dockur/windows)), and a macOS 14 Sonoma VM ([dockur/macos](https://github.com/dockur/macos)) | any real Windows 10/11 or macOS 12+ machine with foobar2000 v2 |
+| **Build tooling** | GNU Make, bash, git, curl, unzip/zip | macOS ships bash 3.2; the scripts stay compatible with it |
+
+**One-time setup** (macOS or Linux): install [mise](https://mise.jdx.dev), then run
+`mise run setup` in the checkout (`make setup` does the same without mise). It installs the
+pinned CMake, Ninja and Python from `mise.toml` and, depending on the OS, LLVM (Homebrew, pacman,
+apt or dnf), the xwin splat of the Windows SDK/CRT/ATL in `~/.local/share/xwin/sdk`, WTL and the
+foobar2000 SDK at the tag CI uses (macOS: `~/.local/share/foo_navidrome-sdk`, Linux: the sibling
+layout); on macOS it checks for Xcode. Steps already done are skipped, so it's safe to run again,
+and it ends with `make hooks`. On Windows, install Visual Studio as below.
+
+Pick whichever path matches the machine you have:
+
+| You have | Build with | Run foobar2000 on |
+|---|---|---|
+| Linux | `mise run setup` once, then `make win-build-launch` ([details](#building-on-linux-wine)) | Wine |
+| Windows | Visual Studio 2026 → `src/platform/win/foo_navidrome.vcxproj` ([details](#building-on-windows)) | native |
+| macOS | Xcode → `foo_navidrome.xcworkspace`, or `./scripts/mac-dev-build.sh` ([details](#building-on-macos)) | native |
+
+The unit tests (`tests/`) don't need the SDK or foobar2000 at all: `make test` (Linux,
+clang-cl + Wine) or `make mac-test` (plain `clang++`).
+
+### Happy path: build it and try it live
+
+Every local build compiles in the debug log (`/tmp/foo_navidrome_debug.log`), so keep a
+second terminal tailing it while you click around. `make help` lists every target.
+
+**Linux (Windows build, running under Wine)**, the main dev loop:
+
+```bash
+mise run setup                     # once: LLVM, xwin SDK/CRT/ATL, WTL, foobar2000 SDK siblings
+make test                          # unit tests (clang-cl + Wine), seconds
+make win-build-launch              # cross-compile the x64 DLL, install it, restart Wine foobar2000
+make win-logs                      # second terminal: follow the debug log, colourised
+make win-ui-smoke                  # optional: scripted UI run + log assertions (see below)
+```
+
+Configure your server once under *Preferences › Tools › Navidrome*, then *File › Open
+Navidrome Browser*. After each code change, `make win-build-launch` again; foobar2000 only
+loads a new DLL on restart, which is why plain `make win-build` isn't enough. If a build
+behaves strangely after editing a shared header, rebuild with
+`./scripts/win-build-local.sh --clean`.
+
+**macOS (native):**
+
+```bash
+make mac-test                      # unit tests (plain clang++)
+# quit foobar2000 first: replacing the bundle under a running process gets it killed
+make mac-build                     # xcodebuild Release + install into ~/Library/foobar2000-v2
+make mac-logs                      # second terminal: follow the debug log
+# start foobar2000, then File › Open Navidrome Browser
+```
+
+**Windows (native, Visual Studio):**
+
+1. Build `tests/MediaEnrichmentTests.vcxproj` (Release | x64) and run it: same suite as `make test`.
+2. Build `src/platform/win/foo_navidrome.vcxproj` (Release | x64), see [Building on Windows](#building-on-windows).
+3. Copy `foo_navidrome.dll` to `%APPDATA%\foobar2000\user-components\foo_navidrome\` and restart foobar2000.
+
+No Windows machine and no Wine? `make win-test` builds on a GitHub Actions Windows runner
+(real MSVC) and downloads the artifact.
+
+### Cross-platform testing in VMs (Docker)
+
+Each change has to work on both platforms, and you rarely have both at hand. The maintainer
+runs one in a container on the same Linux box:
+
+| VM | Based on | Used for | Typical loop |
+|---|---|---|---|
+| **Windows 11** (`../windows-devbox`, `wvm`) | [dockur/windows](https://github.com/dockur/windows), unattended install | what Wine fakes or lacks: Dark Mode, DPI scaling, native control theming | `make win11-seed` once (copies your server settings from the Wine profile), then `make win11-test` / `make win11-smoke`, `make win11-logs` |
+| **macOS 14 Sonoma** (`../macos-devbox`, `mvm`) | [dockur/macos](https://github.com/dockur/macos) | the macOS build from a Linux machine: it compiles with Xcode inside the guest and runs there | `make mac-vm` (boot, open the screen, deploy the latest release), `make mac-vm-build-test`, `make mac-vm-smoke` |
+| **macOS (latest) on a Mac** (`scripts/terminal-mac.sh`) | [terminal-mac](https://github.com/govijr/terminal-mac), Apple's Virtualization framework | the macOS build on an Apple Silicon Mac without touching that Mac's own foobar2000 or desktop: the build runs on the host, the component is copied into the guest over ssh, screenshots and input go through terminal-mac's guest helper | `terminal-mac up` + Remote Login in the guest once, then `scripts/terminal-mac.sh provision` and `seed`; `make mac-vm-smoke` (on a Mac the `mac-vm-*` targets and `ui-test.sh mac` use it instead of `mvm`) |
+
+Both VMs keep their disk on a host bind mount with reflink snapshots (`make mac-vm-snapshot`,
+`make win11-snapshot`), show their screen in the browser over noVNC (`make mac-vm-open`,
+`make win11-open`), and accept host-side input and screenshots (`mvm click|key|shot`,
+`wvm click|shot`), so they can be driven without touching them by hand. Every `mvm`/`wvm`
+subcommand is also reachable as `make mac-vm-<cmd>` / `make win11-<cmd>`, e.g.
+`make win11-dpi ARGS=144` or `make win11-theme ARGS=dark`.
+
+The `macos-devbox`/`windows-devbox` helper repos are the maintainer's own wrappers around the
+dockur images and expected as siblings of this repo. Without them you can still test on any
+real Windows or Mac machine; the VM targets are there to cover the platform you don't have.
+
+### Automated UI tests, and letting an LLM agent drive them
+
+The UI smoke scripts launch the real foobar2000 and go through a fixed scenario: open the
+Navidrome Browser, expand an artist, press Enter on an album. They then check the debug log,
+that the process is still alive and that there are no crash reports, and save screenshots
+under `build/ui-test/`:
+
+| Platform | Run the scenario | Drive it step by step |
+|---|---|---|
+| Wine | `make win-ui-smoke`, `make win-ui ARGS=playqueue` / `search` / `i18n` / `offline` / `solo` | `make win-ui ARGS='click X Y'` / `'key down'` / `'shot'` / `'prefs main'` |
+| Windows 11 VM | `make win11-smoke`, `make win11-ui ARGS=playqueue` / `search` / `cui` / `i18n` / `offline` / `solo` | `make win11-ui ARGS='prefs radio'` / `'browser'` / `'log 50'` |
+| macOS VM | `make mac-vm-smoke`, `make mac-vm-ui ARGS=playqueue` / `i18n` / `solo` | `make mac-vm-ui ARGS='browser'` / `'log 50'`, `make mac-vm-click ARGS='x y'` |
+
+`i18n` runs once in another language (`ARGS='i18n ja'`; Spanish by default); `offline` turns prefetch on and checks that the next track plays
+from the cache; `solo` moves the sister component [Panels UI](https://github.com/santiagorod92/foo_ui_panels)
+out of the profile for the run and checks foo_navidrome still works without it (Panels UI's
+own `ui-test.sh <platform> solo` checks the other direction). Every scenario restores what it
+changed. The scenarios expect an English UI: a profile set to Spanish is switched to English
+for the run.
+
+All three rows are the same script, `scripts/ui-test.sh <platform> <scenario>`: a scenario is
+written once and each platform only supplies the low-level actions. To see whether Wine
+behaves like real Windows (it's an emulation, and it doesn't always), run the same scenario
+on both and compare: `make ui-compare ARGS='playqueue wine win11'` prints a step-by-step
+matrix and marks the rows where the platforms differ (`PARALLEL=1` runs them at the same
+time; add `mac` for the macOS VM).
+
+Under Wine, input goes to the browser window as posted messages (`tools/wclick.c`), so your
+own mouse and keyboard stay free. Screenshots use `grim` + `hyprctl`, i.e. a Hyprland host.
+The VMs take VNC input.
+
+These commands are built so a coding agent (the maintainer uses [Claude
+Code](https://claude.com/claude-code)) can verify a change end to end without help: it
+builds with one `make` target, drives the UI with `win-ui`/`win11-ui`/`mac-vm-ui`, reads the
+debug log to check what the component did, and looks at the screenshots to check what it
+drew. [`AGENTS.md`](../AGENTS.md) holds the project rules for any such agent (Claude Code
+reads it too): every change on
+both platforms, tests run, smoke test extended for new UI. When you add a feature, extend
+the smoke scenario so it covers that feature, and the next change (yours or an agent's) gets
+checked against it too.
+
+### Getting set up
+
+1. Fork and clone the repo, then lay out the sibling SDK directories described under [Prerequisites](#prerequisites) — the project will not build without `pfc/` and `foobar2000/{SDK,helpers,helpers-mac,shared,foobar2000_component_client}` next to it. The CI workflow clones [reupen/foobar2000-sdk-unmodified](https://github.com/reupen/foobar2000-sdk-unmodified) into exactly that layout if you want a reference.
+2. Pick your platform's build path: [macOS](#building-on-macos) (Xcode), [Windows](#building-on-windows) (Visual Studio 2026), or [Linux → Windows cross-compile](#building-on-linux-wine) (clang-cl + Wine, the current primary dev environment).
+3. Read [`AGENTS.md`](../AGENTS.md) and the `docs/agents/rules/` files it points to before touching code — they document the architecture, the per-platform file map, the design decisions, and a long list of hard-won gotchas (URI parsing traps, dual-mount `NSViewController` rules, CI log handling, etc.). It will save you hours.
+4. Run `make hooks` once: it installs the git hooks that run `scripts/conventions-check.py` (no code comments, one final newline, Conventional Commits, no AI attribution, CHANGELOG entry for a release), the same check CI's *Conventions* workflow runs on every PR; `make conventions-check` runs it by hand.
+
+### How the code is laid out
+
+The component is a **shared C++ core + per-platform UI/HTTP layers** — see [Project Structure](#project-structure) for the full file map. Quick orientation:
+
+- **`src/core/` — shared by both platforms:** Subsonic API (`SubsonicCore`), data types/URI/JSON (`SubsonicTypes.h`), browser tree model (`NavidromeBrowserModel`), and the SDK glue (`main.cpp` plus one `Navidrome*.cpp` per topic: input handler, art extractor, scrobbler, menus, play queue, services). New behaviour goes here.
+- **`src/platform/mac/` (ObjC++):** `SubsonicClient.mm` (NSURLSession transport), `NavidromePlugin.mm` (prefs page and UI element registration), plus the AppKit browser, lyrics panel and preferences UI.
+- **`src/platform/win/` (Win32/ATL):** `SubsonicClientWin.cpp` + `WinHttpClient.cpp` (WinHTTP transport), `NavidromePluginWin.cpp` and the `*PrefsWin.cpp` pages, `BrowserWindow.*`.
+
+Platform folders only hold transport, widget and wiring code — a data-layer fix belongs in `src/core/` so both platforms get it.
+
+### Key architectural concepts to know
+
+- **`navidrome://track/<id>?...` URI scheme.** Tracks are queued as these URIs, not raw HTTP URLs, so playlists survive credential/server changes. Metadata is embedded in the query string; the stream URL is resolved at decode time. **Any code that parses these URIs must be updated together when the scheme changes** — `NavidromeInput`, the art extractor's `is_our_path`, etc. The host-vs-path RFC-3986 trap is documented in `docs/agents/rules/tracks.md`.
+- **GUIDs.** Every registered service has a hardcoded GUID. **If you fork this component you must regenerate all of them** (they're all in `src/core/NavidromeGuids.h`) — two components sharing a GUID will collide in foobar2000.
+- **Logging is the debugger.** There's no practical debugger-attach for foobar2000 components (Mac or Wine); use the `NAVIDROME_LOG`/`WARN`/`ERR` macros (`src/core/NavidromeDebugLog.h`, enabled with `NAVIDROME_DEBUG_LOG`; they write `/tmp/foo_navidrome_debug.log`, line by line so it survives a crash; `make win-logs`/`make mac-logs` tail it). Remove temporary logs before submitting.
+
+### Coding conventions
+
+- Match the surrounding style (naming, comment density, indentation) rather than introducing a new one.
+- Keep platform-specific code in `src/platform/{mac,win}/` — don't `#ifdef` platform branches into the shared core unless there's no alternative.
+- Add a decision or gotcha to `AGENTS.md` (or the matching `docs/agents/rules/` file) only when reading the code won't reveal it; everything else goes in the commit message.
+
+### Commits, versioning, and PRs
+
+- Commit messages **must** follow [Conventional Commits](https://www.conventionalcommits.org/) — the release pipeline parses them to decide the version bump. See [Commit message convention](#commit-message-convention). In short: `feat:` → minor, `fix:`/`perf:`/`refactor:` → patch, `chore:`/`docs:`/`ci:`/etc. → no release, `!` or a `BREAKING CHANGE:` footer → major.
+- **Never bump a version by hand** — releases are tags; the pipeline stamps the version. Release notes are the version's `CHANGELOG.md` section; your job is well-typed commits (the maintainer writes the entry). Changes reach `main` through pull requests.
+- Test on at least one platform and say which one in the PR. Cross-platform changes ideally get verified on both macOS and a Windows build (native, or cross-compiled + run under Wine — see the Linux section).
+- Keep PRs focused; one logical change per PR makes review and the auto-generated changelog far cleaner.
+
+### Good places to start
+
+- Offline / caching support for streamed tracks.
+
+## Releasing
+
+Releases are automated. Every push to `main` triggers `.github/workflows/release.yml`, which (nothing is published unless both platforms build, and nothing is committed back to `main`):
+
+1. Lays out the sibling-directory tree the project expects (`pfc/`, `foobar2000/{SDK,helpers,helpers-mac,shared,foobar2000_component_client}`) by cloning [reupen/foobar2000-sdk-unmodified](https://github.com/reupen/foobar2000-sdk-unmodified) — an unmodified mirror of the official SDK that includes `helpers-mac/`.
+2. Runs [`semantic-release`](https://semantic-release.gitbook.io/) per `.releaserc.json` as a dry run: it inspects commits since the last tag and decides whether a release is needed, and which version.
+3. If a release is needed:
+   - The reusable `build-windows.yml` workflow builds the Windows x86/x64/ARM64EC DLLs of that commit (MSVC/MSBuild), stamped with the new version.
+   - Only then, on macOS: the unit tests run, and semantic-release for real — `scripts/mac-ci-build.sh <next-version>` stamps that version, runs `xcodebuild -configuration Release`, ad-hoc signs, and packages `foo_navidrome_<version>.fb2k-component`; a `v<version>` tag and a GitHub release (notes = changelog) are created with it attached.
+   - The Windows DLLs are merged into that same `.fb2k-component` (macOS + Windows in one file). `CHANGELOG.md` holds the history up to 1.18.0; later releases are on the Releases page.
+
+### Commit message convention
+
+The pipeline reads [Conventional Commits](https://www.conventionalcommits.org/). The commit type determines whether (and how) the version is bumped:
+
+| Type                  | Effect          |
+| --------------------- | --------------- |
+| `feat: …`             | minor bump      |
+| `fix: …` / `perf: …`  | patch bump      |
+| `refactor: …`         | patch bump      |
+| `chore: …` / `docs: …` / `style: …` / `test: …` / `ci: …` | no release |
+| `feat!: …` or footer `BREAKING CHANGE:` | major bump |
+
+The version a build reports comes from `scripts/version.sh`: the release version in CI, `git describe` for any other build (`1.21.2-dev.3+2a46400`), and, in a source zip without `.git`, `version.txt` — which `git archive` fills in from the tags (`export-subst`), so nobody bumps a version by hand. It writes the gitignored `version_generated.h` (the Xcode "Generate Version Header" phase and the Windows build scripts all call it).
+
+### Manual release (fallback)
+
+```bash
+# Build, install locally, package, and create a GitHub release in one shot
+./scripts/mac-dev-build.sh --patch --new-release
+```
+
+This bypasses the workflow and uses the `--new-release` path of `scripts/install-macos.sh`.
+
+## Testing against a local AudioMuse-AI (developers)
+
+`dev/audiomuse/` holds a Docker Compose stack (AudioMuse-AI flask + worker + PostgreSQL) for testing these features on a dev machine. It analyses your Navidrome over the Subsonic API and installs nothing on the Navidrome side. Instant Playlist uses the Ollama already running on the host.
+
+```bash
+cp dev/audiomuse/.env.example dev/audiomuse/.env   # Navidrome URL/user/password, API token (gitignored)
+ollama pull qwen3.5:9b                            # Instant Playlist's model, on the host Ollama
+make audiomuse-up                                 # start, wait for the API, check the model
+make audiomuse-analyze                            # analyse the NUM_RECENT_ALBUMS newest albums
+make audiomuse-status                             # task progress + a sample text search
+```
+
+Then point foobar2000 at `http://127.0.0.1:8000` with the `AUDIOMUSE_API_TOKEN` from `.env`. `make audiomuse-down` stops it; `ARGS=-v` also deletes the analysis.
+
+## Testing foobar2000's proxy setting (developers)
+
+`scripts/test-proxy.sh` runs a local [tinyproxy](https://tinyproxy.github.io/) (`brew install tinyproxy`) with Basic auth, so every proxy mode can be checked against your real server from the test VMs.
+
+```bash
+make test-proxy-up                       # 127.0.0.1:8888, login fb2k:proxy-test (PROXY_AUTH=0: no login)
+PROXY_BIND=0.0.0.0 make test-proxy-up    # also reachable from the terminal-mac VM
+make test-proxy-status                   # the address to type in Preferences › Networking, per VM
+make test-proxy-log                      # what went through it (CONNECT host:443 for HTTPS)
+make test-proxy-down
+```
+
+The Windows 11 ARM VM reaches it as `10.0.2.2:8888` and the terminal-mac VM as `192.168.64.1:8888`; the proxy, not the VM, resolves the server's name. Check that **Specify proxy address** adds requests to its log, that a wrong password or port makes **Test Connection** fail instead of connecting directly, and that **No proxy** adds none.

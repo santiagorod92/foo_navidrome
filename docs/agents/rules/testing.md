@@ -17,7 +17,7 @@ Standalone console exe, no SDK. One file per shared module: `MediaEnrichmentTest
 - Windows/MSVC: `tests/MediaEnrichmentTests.vcxproj` (CI runs every time, doesn't use the script).
 - macOS: `make mac-test` → plain clang++ -Wall -Wextra -Werror. `make win11-arm-test` builds the same suite for Windows on the Mac and runs it in the Win11 ARM VM.
 - Linux: `make test` → clang-cl + xwin + wine (no foobar SDK siblings needed).
-- Linux 32-bit: `win-build-local.sh --x86` (`make win-build-x86`) → `build-win-x86/`, `shared-Win32.lib`, needs the xwin `x86` splat (`win-setup-toolchain.sh` fetches `--arch x86,x86_64`). Runtime check: the 32-bit fb2k installer unpacks with `7z x` into a portable folder (components in `profile/user-components/`); `-command:` isn't accepted there, open the browser via File menu (SC_KEYMENU + `menukey`).
+- Linux 32-bit: `win-build-local.sh --x86` (`make win-build-x86`) → `build-win-x86/`, `shared-Win32.lib`, needs the xwin `x86` splat (`make setup` fetches `--arch x86,x86_64,aarch64`). Runtime check: the 32-bit fb2k installer unpacks with `7z x` into a portable folder (components in `profile/user-components/`); `-command:` isn't accepted there, open the browser via File menu (SC_KEYMENU + `menukey`).
 
 - macOS without Xcode (Command Line Tools only): `make mac-syntax` (`scripts/mac-syntax-check.sh`) runs `clang++ -fsyntax-only` over `src/core/*.cpp` + `src/platform/mac/*.mm` against the SDK tree, with the Xcode project's include paths and prefix header; only warnings from our own sources are printed. It can't check the Windows sources.
 

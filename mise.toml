@@ -1,0 +1,9 @@
+[tools]
+cmake = "4.5.2"
+ninja = "1.13.2"
+python = "3.14.11"
+"github:Jake-Shadle/xwin" = { version = "0.10.0", os = ["linux"] }
+
+[tasks.setup]
+description = "Install and fetch what the builds need on this OS, then the git hooks"
+run = "make setup"

@@ -1,7 +1,7 @@
-.PHONY: help hooks conventions-check graph test test-clean mac-test mac-test-clean i18n-check i18n-missing \
+.PHONY: help setup hooks conventions-check graph test test-clean mac-test mac-test-clean i18n-check i18n-missing \
 	win-build win-build-x86 win-build-release-log win-build-patch win-build-minor win-build-major win-build-launch win-install win-test win-logs win-ui-smoke win-ui ui-compare \
 	mac-syntax mac-build mac-build-patch mac-build-minor mac-build-major mac-build-no-install mac-install mac-release mac-ci-build mac-logs \
-	win-setup-toolchain-mac win-build-mac \
+	win-build-mac \
 	mac-vm mac-vm-vnc mac-vm-open mac-vm-smoke mac-vm-ui mac-vm-test mac-vm-release mac-vm-build mac-vm-build-test \
 	win11 win11-vnc win11-open win11-test win11-release win11-seed win11-smoke win11-ui win11-logs \
 	win11-arm win11-arm-vnc win11-arm-web win11-arm-up win11-arm-open win11-arm-ssh win11-arm-logs win11-arm-down win11-arm-status win11-arm-prepare win11-arm-reset win11-arm-shot \
@@ -16,6 +16,7 @@ help:
 	@echo "foo_navidrome — make targets"
 	@echo ""
 	@echo "  test                  fast clang-cl+wine build/run of the unit tests (Linux)"
+	@echo "  setup                 once per machine: mise.toml tools, LLVM, xwin splat, foobar2000 SDK (scripts/dev-setup.sh), then hooks"
 	@echo "  hooks                 install the git hooks (.githooks) and Claude Code hooks, link .claude/rules and skills; once per clone"
 	@echo "  conventions-check     scripts/conventions-check.py: files, commits, CHANGELOG, paths-ignore, shared files vs ../ siblings"
 	@echo "  graph                 graphify-out/: code graph of the repo (graphify, tree-sitter only, no LLM)"
@@ -51,7 +52,6 @@ help:
 	@echo "  mac-ci-build VERSION=x.y.z   hermetic macOS CI build (as used by semantic-release)"
 	@echo "  mac-logs              follow the local macOS debug log, colourised (run beside mac-build)"
 	@echo ""
-	@echo "  win-setup-toolchain-mac  one-time on a Mac: clang-cl/lld/xwin/WTL + foobar SDK + colima/docker"
 	@echo "  win-build-mac         cross-compile the Windows x64 DLL on a Mac -> build-win-mac/foo_navidrome.dll"
 	@echo ""
 	@echo "  mac-vm                boot the macOS VM (../macos-devbox), open its screen (VNC) in the browser, deploy the latest release, launch [VNC=0: no browser]"
@@ -106,6 +106,10 @@ help:
 	@echo "  test-proxy-log        its last requests [ARGS=N lines]; test-proxy-down stops it"
 	@echo ""
 	@echo "  clean                 remove local build-win/ artifacts"
+
+setup:
+	scripts/dev-setup.sh --wtl --xcode
+	$(MAKE) hooks
 
 hooks:
 	python3 scripts/conventions-check.py install
@@ -206,9 +210,6 @@ mac-ci-build:
 
 mac-logs:
 	./scripts/navidrome-logs.sh $(ARGS)
-
-win-setup-toolchain-mac:
-	./scripts/win-setup-toolchain-mac.sh
 
 win-build-mac:
 	./scripts/win-build-mac.sh

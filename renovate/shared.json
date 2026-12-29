@@ -32,7 +32,7 @@
     {
       "customType": "regex",
       "description": "LLVM major installed from apt.llvm.org",
-      "managerFilePatterns": ["/^\\.github/actions/setup-build/action\\.yml$/"],
+      "managerFilePatterns": ["/^\\.github/actions/setup-build/action\\.yml$/", "/^scripts/dev-setup\\.sh$/"],
       "matchStrings": ["LLVM=(?<currentValue>\\d+)", "\\(LLVM (?<currentValue>\\d+)\\)", "-llvm(?<currentValue>\\d+)-"],
       "depNameTemplate": "LLVM",
       "packageNameTemplate": "llvm/llvm-project",

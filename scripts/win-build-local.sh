@@ -54,10 +54,10 @@ OUT_DLL="$BUILD/foo_navidrome.dll"
 for t in clang-cl lld-link; do command -v "$t" >/dev/null || fail "$t not found (pacman -S llvm clang lld)"; done
 [ -n "$SDK_ROOT" ] && [ -f "$SDK_ROOT/helpers/foobar2000+atl.h" ] || fail "foobar2000 SDK sibling not found at ../foobar2000 (set SDK_ROOT)"
 [ -n "$PFC_ROOT" ] && [ -d "$PFC_ROOT" ] || fail "pfc sibling not found at ../pfc (set PFC_ROOT)"
-[ -f "$XWIN_SDK/crt/include/atlbase.h" ] || fail "xwin SDK (with ATL) not found at $XWIN_SDK — run ./win-setup-toolchain.sh"
-[ -f "$WTL_INC/atlapp.h" ] || fail "WTL headers not found at $WTL_INC — run ./win-setup-toolchain.sh"
+[ -f "$XWIN_SDK/crt/include/atlbase.h" ] || fail "xwin SDK (with ATL) not found at $XWIN_SDK — run make setup"
+[ -f "$WTL_INC/atlapp.h" ] || fail "WTL headers not found at $WTL_INC — run make setup"
 [ -f "$SDK_ROOT/shared/$SHARED_LIB" ] || fail "$SHARED_LIB not found in $SDK_ROOT/shared"
-[ -d "$XWIN_SDK/crt/lib/$ARCH_DIR" ] || fail "xwin SDK has no $ARCH_DIR libs at $XWIN_SDK — re-run ./win-setup-toolchain.sh"
+[ -d "$XWIN_SDK/crt/lib/$ARCH_DIR" ] || fail "xwin SDK has no $ARCH_DIR libs at $XWIN_SDK — re-run make setup"
 [ -n "$LIBPPUI_ROOT" ] && [ -d "$LIBPPUI_ROOT" ] || fail "libPPUI sibling not found at ../libPPUI (set LIBPPUI_ROOT)"
 
 [ "$CLEAN" = "1" ] && rm -rf "$BUILD"

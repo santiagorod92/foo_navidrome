@@ -36,7 +36,7 @@ case "$MODE" in
     command -v clang-cl >/dev/null || {
       echo "ERROR: clang-cl not found (pacman -S llvm clang lld)" >&2; exit 1; }
     [ -f "$XWIN_SDK/crt/include/vcruntime.h" ] || {
-      echo "ERROR: xwin SDK not found at $XWIN_SDK — run scripts/win-setup-toolchain.sh" >&2; exit 1; }
+      echo "ERROR: xwin SDK not found at $XWIN_SDK — run make setup" >&2; exit 1; }
     command -v wine >/dev/null || { echo "ERROR: wine not found" >&2; exit 1; }
     mkdir -p "$OUT"
     echo "==> unit tests: clang-cl + wine (Windows target)"
@@ -53,9 +53,9 @@ case "$MODE" in
     XWIN_SDK="${XWIN_SDK:-$HOME/.local/share/xwin/sdk}"
     OUT="$ROOT/build-win-mac/tests"
     CLANG_CL="$(brew --prefix llvm)/bin/clang-cl"
-    [ -x "$CLANG_CL" ] || { echo "ERROR: clang-cl not found (make win-setup-toolchain-mac)" >&2; exit 1; }
+    [ -x "$CLANG_CL" ] || { echo "ERROR: clang-cl not found (make setup)" >&2; exit 1; }
     [ -f "$XWIN_SDK/crt/include/vcruntime.h" ] || {
-      echo "ERROR: xwin SDK not found at $XWIN_SDK (make win-setup-toolchain-mac)" >&2; exit 1; }
+      echo "ERROR: xwin SDK not found at $XWIN_SDK (make setup)" >&2; exit 1; }
     mkdir -p "$OUT"
     TP=(); for f in "${SRC[@]}"; do TP+=("/Tp$f"); done
     echo "==> unit tests: clang-cl (Windows target), run in the Windows 11 ARM VM"

@@ -14,7 +14,7 @@ Any feature/fix touching shared or platform code must land on **both** macOS and
 - **Runtime check covers every platform from the host you're on — don't ask, just do it.** Any logic change gets tested on macOS *and* Windows before it's called done, picking the route by host: **on the Mac** = macOS natively (`make mac-test` + install into the local foobar2000 with it quit, `mac-dev-build.sh`) and Windows in the Win11 ARM VM (`make win11-arm-up`, `win11-arm-deploy`, `win11-arm-test`, driven with `win11-arm-fb2k`/`-shot`/`-log`); **on Linux** = Windows through Wine + the Win11 VM, macOS through the macOS VM (below). Wine isn't needed when working on the Mac: it only stands in for Windows on Linux, and the ARM VM is real Windows.
 - **Runtime UI smoke on both platforms**: `make win-build-launch && make win-ui-smoke` (Wine) and `make mac-vm-smoke` (macOS VM, builds in the guest with the debug log). For Windows GUI behaviour Wine can't show (Dark Mode, DPI scaling, native control theming) also run `make win11-smoke` / `make win11-ui ARGS='prefs …'` (real Windows 11 VM, `../windows-devbox`). These drive the real foobar2000 through a fixed scenario: open the browser, expand an artist, Enter on an album, then assert on the debug log, the process and crash reports, and save screenshots under `build/ui-test/`. All three platforms run through **one script, `scripts/ui-test.sh <wine|win11|mac> <scenario>`**: each scenario (`smoke`, `playqueue`, `search`, `cui`, `prefs`) is written once over a small per-platform driver (`<platform>_restart/key/cmd/log_from/shot/cfg_sql/…`). `make ui-compare ARGS='playqueue wine win11'` (add `mac`; `PARALLEL=1` runs them at once) prints a step-by-step matrix with `*` on rows where the platforms differ — run it for anything Windows-side, because Wine is an emulation and real Windows behaves differently in places (see `docs/agents/rules/testing.md`). When a change adds UI or a new code path, add a scenario step there (once, for every platform) and exercise the changed feature itself, not just "it loads". Anything that couldn't be checked goes in the PR.
 - **Make/scripts**: if a new build/test/deploy step is needed, wire it into the `Makefile` + the relevant script (`run-unit-tests.sh`, `win-build-local.sh`, `mac-dev-build.sh`, etc.), not just run ad hoc. Same for any command reached for more than once that's long or easy to forget the flags of (a build+launch combo, a multi-step VM flow, a symbolizer invocation) — turn it into a `make` target instead of re-typing/re-deriving it each time.
-- **Docs**: update the README when user-facing (AGENTS.md: see Shared conventions › Code style).
+- **Docs**: update the README or the `docs/` guide when user-facing (AGENTS.md: see Shared conventions › Code style).
 - **No code comments**: `src/`, `tests/`, `scripts/`, `tools/`, the `Makefile` and `.github/workflows/` carry no comments (stripped 2026-10-09) — don't add any when writing or changing code: no `//`, `/* */`, `#`, `<!-- -->`, doc blocks or trailing notes, including inside code embedded in heredocs/strings (generated headers, `bash -c` bodies). A non-obvious *why* goes in the commit message; script help goes in its `usage()` heredoc. String-literal data (e.g. the ESLyric JS in `EsLyricScript.h`) and the markdown `##` headings inside `.github/ISSUE_TEMPLATE/` form values aren't comments — leave them.
 
 ## Cross-compatibility with other same-author components
@@ -188,7 +188,7 @@ anything repo-specific stays in the repo's own sections.
   4. `git grep` every repo for every symbol the diff touches.
   5. Copy the changed files into the siblings.
   6. Build every leg of every repo and run every test suite.
-  7. Update the version in "In use" above (all copies), in each README's development table and in
+  7. Update the version in "In use" above (all copies), in each repo's `docs/development.md` table and in
      the CI `ref:` of every repo (Renovate's PR does the `ref:`).
 - **Sync history:**
   - 2026-09-16: C++20 is required. pfc now redirects to `shared.dll` through
@@ -206,6 +206,13 @@ anything repo-specific stays in the repo's own sections.
   `--arch x86,x86_64,aarch64`), static `/MT` CRT, x64 + x86. Release builds also include ARM64EC:
   foo_ui_panels and foo_js_panel build it with clang-cl, foo_navidrome with MSBuild in CI. macOS ships as a
   universal bundle, and the x86_64 slice must stay (the VM guest is Intel).
+- **Dev setup:** `mise run setup` = `make setup` = `scripts/dev-setup.sh` (same file in every repo,
+  per-repo flags in the Makefile's `setup`: `--siblings`, `--wtl`, `--xcode`), then `make hooks`.
+  `mise.toml` pins cmake, ninja, python and, on Linux only, xwin (no macOS asset: Homebrew there).
+  LLVM comes from Homebrew/pacman/apt/dnf (no mise backend for clang-cl). It lays out what the
+  build scripts already look for: xwin splat in `~/.local/share/xwin/sdk`, the SDK at the CI tag
+  in `~/.local/share/foo_navidrome-sdk` (macOS) or the sibling layout (Linux). A new build
+  dependency is added there in the same change.
 - **macOS CI runner:** the release-path mac jobs (foo_js_panel/foo_ui_panels `build-mac` on push +
   `release-mac`, foo_navidrome's `build-mac`) run on the owner's MacBook, labels `[self-hosted, macOS,
   ARM64, mac-local]`: hosted macOS arm64 runners often went unassigned for 15 min and got cancelled.
@@ -272,7 +279,11 @@ anything repo-specific stays in the repo's own sections.
   as it's made, a commit is blocked until the git hooks are in). `make conventions-check` runs it
   all; CI's `conventions.yml` runs it on every push and PR without the sibling checks. Shared
   files changed in one repo fail the others' pre-push until they get the same change.
-- **README:** every user-visible change updates the README in the same change.
+- **README and docs:** the README keeps only what a new user needs (what it is, install, first
+  steps, links); everything else lives in `docs/`. Every user-visible change updates the README or
+  the `docs/` guide that covers it in the same change. The MCP servers embed some `docs/` files
+  (JS Panel: `api.md`, `web-ui.md`; Panels UI: `skin-configuration.md`, `features.md`,
+  `js-panel-and-navidrome.md`), so renaming one means changing its `CMakeLists.txt` entry.
 - **Make targets:** a command run more than once, or with easy-to-forget flags, becomes a
   `make` target.
 - **Code graph:** `make graph` builds `graphify-out/` (gitignored) with graphify's tree-sitter pass

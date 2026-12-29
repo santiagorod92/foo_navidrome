@@ -98,7 +98,7 @@
   `navidrome://` folder. With Panels UI and JS Panel installed, once the folder is there they take
   the server's songs from the Media Library and stop adding them on their own, so every song shows
   up once. See
-  [Navidrome in the Media Library](https://github.com/santiagorod92/foo_navidrome#navidrome-in-the-media-library).
+  [Navidrome in the Media Library](https://github.com/santiagorod92/foo_navidrome/blob/main/docs/user-guide.md#navidrome-in-the-media-library).
 
 ## [1.49.1](https://github.com/santiagorod92/foo_navidrome/compare/v1.49.0...v1.49.1) (2026-12-05)
 

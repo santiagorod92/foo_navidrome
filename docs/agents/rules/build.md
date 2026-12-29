@@ -2,7 +2,7 @@
 paths:
   - "scripts/*build*"
   - "scripts/install-*.sh"
-  - "scripts/win-setup-toolchain*"
+  - "scripts/dev-setup.sh"
   - "scripts/mac-*"
   - "scripts/release-*.sh"
   - "scripts/component-sources.sh"

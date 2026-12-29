@@ -10,6 +10,7 @@ SIBLINGS = ["foo_ui_panels", "foo_navidrome", "foo_js_panel"]
 SHARED_FILES = [
     "scripts/conventions-check.py",
     "scripts/release-notes.sh",
+    "scripts/dev-setup.sh",
     ".githooks/pre-commit",
     ".githooks/commit-msg",
     ".githooks/pre-push",
