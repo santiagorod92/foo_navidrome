@@ -20,6 +20,18 @@ PAIRED_FILES = [
     ("foo_ui_panels", "foo_js_panel", "src/core/js_panel_api.h"),
     ("foo_ui_panels", "foo_js_panel", "scripts/ucrt-arm64ec-lib.sh"),
 ]
+VENDORED = ("foo_ui_panels", "foo_navidrome", "third_party/panels_ui/", [
+    "src/update/update_core.h",
+    "src/update/update_core.cpp",
+    "src/update/updater.h",
+    "src/update/updater.cpp",
+    "src/mcp/json.h",
+    "src/mcp/json.cpp",
+    "third_party/miniz/miniz.h",
+    "third_party/miniz/miniz.c",
+    "third_party/miniz/LICENSE",
+    "third_party/miniz/VERSION.txt",
+])
 VERSION_NAME = re.compile(rb"\b(PUI|JSP|NAVIDROME|COMPONENT)_VERSION\b")
 PATHS_IGNORE_WORKFLOW = {
     "foo_ui_panels": ".github/workflows/build.yml",
@@ -539,6 +551,12 @@ def check_siblings():
             pa, pb = os.path.join(roots[a_repo], f), os.path.join(roots[b_repo], f)
             if os.path.isfile(pa) and os.path.isfile(pb) and read_bytes(pa) != read_bytes(pb):
                 errors.append("%s: differs between %s and %s (must stay byte-identical)" % (f, a_repo, b_repo))
+    src_repo, dst_repo, prefix, files = VENDORED
+    if me in (src_repo, dst_repo) and src_repo in roots and dst_repo in roots:
+        for f in files:
+            pa, pb = os.path.join(roots[src_repo], f), os.path.join(roots[dst_repo], prefix + f)
+            if not os.path.isfile(pa) or not os.path.isfile(pb) or read_bytes(pa) != read_bytes(pb):
+                errors.append("%s%s in %s: not a byte-identical copy of %s's %s" % (prefix, f, dst_repo, src_repo, f))
     return errors
 
 

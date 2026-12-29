@@ -8,6 +8,7 @@
 #include "../../core/NavidromeDiagnostics.h"
 #include "../../core/NavidromeGuids.h"
 #include "../../core/NavidromeSettings.h"
+#include "../../../third_party/panels_ui/src/update/updater.h"
 #include "../../core/NavidromeLibraryPlatform.h"
 #include "../../core/LastFm.h"
 #include "../../core/LibraryIndex.h"
@@ -248,6 +249,7 @@ public:
         COMMAND_HANDLER_EX(IDC_RESCAN, BN_CLICKED, OnRescan)
         COMMAND_HANDLER_EX(IDC_DIAG, BN_CLICKED, OnCopyDiagnostics)
         COMMAND_HANDLER_EX(IDC_LOGDIR, BN_CLICKED, OnOpenLogFolder)
+        COMMAND_HANDLER_EX(IDC_UPDATES, BN_CLICKED, OnCheckUpdates)
     END_MSG_MAP()
 
     BOOL OnEraseBkgnd(CDCHandle dc) { navidrome::win::eraseLikeDialog(*this, dc); return TRUE; }
@@ -363,7 +365,7 @@ private:
            IDC_RESCAN=1010, IDC_SCAN_STATUS=1011, IDC_DIAG=1012, IDC_LOGDIR=1013,
            IDC_DIAG_STATUS=1014, IDC_LANGUAGE=1015, IDC_PROFILE=1016, IDC_PROFILE_ADD=1017,
            IDC_PROFILE_REMOVE=1018, IDC_LASTFM_KEY=1019, IDC_VERBOSE=1020, IDC_LYRICS_META=1021, IDC_TRANSLATION=1022,
-           IDC_LIBRARY_PATH=1023 };
+           IDC_LIBRARY_PATH=1023, IDC_UPDATES=1024 };
 
     static constexpr UINT WM_TEST_RESULT = WM_USER + 200;
     static constexpr UINT WM_SCAN_STATUS = WM_USER + 201;
@@ -479,6 +481,7 @@ private:
                             WS_TABSTOP|BS_AUTOCHECKBOX, IDC_VERBOSE);
         HWND diag    = make(L"BUTTON", trw("Copy Diagnostics").c_str(), WS_TABSTOP|BS_PUSHBUTTON, IDC_DIAG);
         HWND logDir  = make(L"BUTTON", trw("Open Log Folder").c_str(), WS_TABSTOP|BS_PUSHBUTTON, IDC_LOGDIR);
+        HWND updates = make(L"BUTTON", trw("Check for updates...").c_str(), WS_TABSTOP|BS_PUSHBUTTON, IDC_UPDATES);
         HWND diagSt  = make(L"STATIC", L"", SS_LEFT|SS_ENDELLIPSIS, IDC_DIAG_STATUS);
 
         const int lineH = lineHeight(*this, f);
@@ -555,7 +558,9 @@ private:
             place(diag, x, y, diagW, rowH);
             const int logW = fitWidth(logDir, s, 24, 100);
             place(logDir, x + diagW + gap, y, logW, rowH);
-            place(diagSt, x + diagW + gap + logW + gap, y + (rowH - lineH) / 2, statusW, lineH);
+            const int updW = fitWidth(updates, s, 24, 100);
+            place(updates, x + diagW + gap + logW + gap, y, updW, rowH);
+            place(diagSt, x + diagW + gap + logW + gap + updW + gap, y + (rowH - lineH) / 2, statusW, lineH);
         }
 
         m_credit[0] = make(L"STATIC", trw(navidrome::kPrefsAuthorLine).c_str(), SS_LEFT|SS_NOPREFIX);
@@ -776,6 +781,8 @@ private:
         ::CloseClipboard();
         return ok;
     }
+
+    void OnCheckUpdates(UINT, int, HWND) { pui::update::check_now(true); }
 
     void OnOpenLogFolder(UINT, int, HWND) {
         const std::string path = navidrome::componentLogPath();

@@ -8,6 +8,7 @@
 #include "../../core/NavidromeSettings.h"
 #include "../../core/NavidromeLibraryPlatform.h"
 #include "../../core/LastFm.h"
+#include "../../../third_party/panels_ui/src/update/updater.h"
 #include "../../core/LibraryIndex.h"
 
 static NSArray<NSArray *> *NavidromeStreamFormats(void) {
@@ -397,7 +398,13 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
     _logFolderButton.translatesAutoresizingMaskIntoConstraints = NO;
     [root addSubview:_logFolderButton];
 
-    for (NSButton *b in @[ _rescanButton, _diagButton, _logFolderButton ])
+    NSButton *updatesButton = [NSButton buttonWithTitle:NDTr("Check for updates...")
+                                                 target:self
+                                                 action:@selector(checkForUpdates:)];
+    updatesButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [root addSubview:updatesButton];
+
+    for (NSButton *b in @[ _rescanButton, _diagButton, _logFolderButton, updatesButton ])
         [b setContentHuggingPriority:NSLayoutPriorityDefaultHigh
                       forOrientation:NSLayoutConstraintOrientationHorizontal];
 
@@ -577,7 +584,9 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
         [_logFolderButton.centerYAnchor constraintEqualToAnchor:_diagButton.centerYAnchor],
         [_logFolderButton.leadingAnchor constraintEqualToAnchor:_diagButton.trailingAnchor constant:8],
         [_diagStatusLabel.centerYAnchor constraintEqualToAnchor:_diagButton.centerYAnchor],
-        [_diagStatusLabel.leadingAnchor constraintEqualToAnchor:_logFolderButton.trailingAnchor constant:10],
+        [updatesButton.centerYAnchor constraintEqualToAnchor:_diagButton.centerYAnchor],
+        [updatesButton.leadingAnchor constraintEqualToAnchor:_logFolderButton.trailingAnchor constant:8],
+        [_diagStatusLabel.leadingAnchor constraintEqualToAnchor:updatesButton.trailingAnchor constant:10],
         [_diagStatusLabel.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-pad],
 
         [creditLabel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:pad],
@@ -835,6 +844,10 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
                                                     : NDTr("Couldn't copy the diagnostics");
         });
     });
+}
+
+- (IBAction)checkForUpdates:(id)sender {
+    pui::update::check_now(true);
 }
 
 - (IBAction)showLogInFinder:(id)sender {

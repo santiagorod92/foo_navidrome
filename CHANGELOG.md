@@ -1,3 +1,14 @@
+## [1.52.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.51.3...v1.52.0) (2026-12-29)
+
+### Highlights
+- **Updates install themselves.** Once a day, shortly after foobar2000 starts, the component
+  looks for new releases of Panels UI, JS Panel and Navidrome (the ones you have installed),
+  shows what changed and, if you say yes, downloads them, checks their SHA-256 checksum and has
+  foobar2000 install them when it restarts, on Windows and macOS. *File › Navidrome › Check for
+  updates...*, or the button of the same name under Logs and Troubleshooting on the Preferences ›
+  Tools › Navidrome page, checks right away; *Check for updates automatically* turns the daily
+  check off.
+
 ## [1.51.3](https://github.com/santiagorod92/foo_navidrome/compare/v1.51.2...v1.51.3) (2026-12-28)
 
 ### Fixed

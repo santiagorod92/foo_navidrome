@@ -140,7 +140,7 @@ mapfile -t SRCS < <(
 obj_for() {
   local s="$1" key
   key="$(echo "$s" | sed "s#^$REPO/##; s#^$SDK_ROOT/##; s#^$PFC_ROOT/#pfc/#; s#^$LIBPPUI_ROOT/#libPPUI/#; s#/#__#g")"
-  echo "$OBJ_DIR/${key%.cpp}.obj"
+  echo "$OBJ_DIR/${key%.*}.obj"
 }
 
 obj_is_fresh() {

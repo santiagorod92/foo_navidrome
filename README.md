@@ -11,6 +11,19 @@ A [foobar2000](https://www.foobar2000.org/) component that lets you browse and s
 3. Restart foobar2000
 4. Go to **Preferences › Tools › Navidrome** and enter your server URL and credentials
 
+### Updates
+
+Once a day, shortly after foobar2000 starts, the component looks for new releases of Panels UI, JS
+Panel and Navidrome (the ones you have installed) and shows what changed. **Yes** downloads each
+release, checks it against the SHA-256 checksum GitHub publishes for it, and leaves it for
+foobar2000 to install at its next start; then it offers to restart foobar2000. *Don't remind me
+about these versions* skips those releases until a newer one comes out. *File › Navidrome › Check
+for updates...*, or the **Check for updates...** button under Logs and Troubleshooting on the
+Preferences › Tools › Navidrome page, checks right away, and *Check for updates automatically* in
+that menu turns the daily check off (for all three components). It works on Windows (x86, x64,
+ARM64) and macOS, for components installed from foobar2000's Components page; a development build
+doesn't check by itself.
+
 ## How it fits with Panels UI and JS Panel
 
 foo_navidrome only brings your server's music into foobar2000; it doesn't change how the player

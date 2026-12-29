@@ -1,0 +1,1 @@
+miniz 3.1.2 (MZ_VERSION 11.3.2), richgel999/miniz, the amalgamated miniz.c/miniz.h and LICENSE, unmodified (same copy as foo_js_panel).

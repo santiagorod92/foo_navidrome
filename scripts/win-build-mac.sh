@@ -81,7 +81,7 @@ echo "==> linking $OUT ..."
 obj_for() {
   local s="$1" key
   key="$(echo "$s" | sed "s#^$REPO/##; s#^$SDK_ROOT/##; s#^$PFC_ROOT/#pfc/#; s#^$LIBPPUI_ROOT/#libPPUI/#; s#/#__#g")"
-  echo "$OBJ/${key%.cpp}.obj"
+  echo "$OBJ/${key%.*}.obj"
 }
 OBJS=(); for s in "${SRCS[@]}"; do OBJS+=("$(obj_for "$s")"); done
 LIBPATHS=("/libpath:$XWIN/crt/lib/x86_64" "/libpath:$XWIN/sdk/lib/um/x86_64" "/libpath:$XWIN/sdk/lib/ucrt/x86_64")

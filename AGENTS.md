@@ -114,6 +114,16 @@ anything repo-specific stays in the repo's own sections.
   (`src/platform/win/gdi_canvas.*`, `src/platform/mac/mac_canvas.*`), `src/mcp/` and the Windows
   preferences page's dark mode (`src/platform/win/dark_mode.*`) from the sibling checkout (`PANELS_UI_SRC`); its CI checks foo_ui_panels out next to it. A change to those
   files is built in both repos in the same round, and foo_ui_panels is pushed first.
+- **Self-update:** foo_ui_panels' `src/update/` (`update_core`, SDK-free, tested in its
+  `tests/test_update.cpp`; `updater`, the fb2k glue: daily check 30 s after start, popup, menu
+  commands) is compiled by foo_js_panel from the sibling checkout and copied byte-identical, with
+  `src/mcp/json.*` and miniz, into foo_navidrome's `third_party/panels_ui/` (same relative layout;
+  `conventions-check.py` compares them). Each component defines `pui::update::host()`. One check
+  covers every installed sibling (shared `santiagorod92.updates.*` configStore keys): GitHub
+  `releases/latest`, the asset's SHA-256 `digest`, the platform part (`mac/`, `x64/`, `arm64ec/`,
+  root = x86) staged into `<user-components>/pending/<name>/`, which foobar2000 applies at its next
+  start (opening a `.fb2k-component` with foobar2000 doesn't install it on macOS). Pre-release
+  versions never check by themselves.
 - **MCP servers:** foo_ui_panels (skins, port 41760+) and foo_js_panel (panel scripts, port 41750+)
   each serve MCP on 127.0.0.1, off by default, a Bearer token on every request, *View › <component>
   › MCP server* and the Preferences page's MCP tab (token masked behind an eye button, *Copy command*

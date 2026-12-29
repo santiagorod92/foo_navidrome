@@ -7,7 +7,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TABLE = ROOT / "src" / "core" / "I18nTable.cpp"
 HEADER = ROOT / "src" / "core" / "I18n.h"
-SOURCES = ["src/core", "src/platform/win", "src/platform/mac"]
+SOURCES = ["src/core", "src/platform/win", "src/platform/mac", "third_party/panels_ui/src/update"]
 EXTENSIONS = {".cpp", ".h", ".mm"}
 
 LIT = r'"(?:[^"\\]|\\.)*"'

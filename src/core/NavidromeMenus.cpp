@@ -10,6 +10,7 @@
 #include "NavidromeTrackInput.h"
 #include "SubsonicTypes.h"
 #include "NavidromeSettings.h"
+#include "../../third_party/panels_ui/src/update/updater.h"
 #include <SDK/cfg_var.h>
 #include <SDK/http_client.h>
 #include <SDK/metadb.h>
@@ -179,3 +180,20 @@ public:
 };
 
 FB2K_SERVICE_FACTORY(navidrome_file_mainmenu);
+
+static constexpr GUID kUpdateGroup = { 0x27457a63, 0x53a1, 0x41df, { 0xbf, 0xfe, 0x80, 0x7d, 0xb1, 0x9d, 0xdc, 0x1e } };
+
+static mainmenu_group_popup_factory g_mainmenu_navidrome_group(
+    kUpdateGroup, mainmenu_groups::file, mainmenu_commands::sort_priority_dontcare, "Navidrome");
+
+const pui::update::Host& pui::update::host() {
+    static const Host h{
+        "foo_navidrome",
+        kUpdateGroup,
+        { 0x268c8ba9, 0x3a7e, 0x417a, { 0x95, 0xe6, 0x33, 0x2e, 0x0a, 0xb7, 0x9c, 0x0b } },
+        { 0xf7784c4a, 0xc4e3, 0x45ac, { 0xa8, 0xdf, 0x20, 0x01, 0xae, 0xfc, 0x03, 0x9a } },
+        [](const char* english) { return navidrome::tr(english); },
+        [](bool warning, const std::string& m) { if (warning) NAVIDROME_WARN("update", m); else NAVIDROME_LOG("update", m); },
+    };
+    return h;
+}
