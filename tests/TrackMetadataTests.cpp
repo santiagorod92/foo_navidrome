@@ -103,7 +103,7 @@ TEST_CASE(testTrackMultiValueFields) {
             {"role":"performer","subRole":"Bass","artist":{"id":"5","name":"A5"}},
             {"role":"performer","subRole":"Bass","artist":{"id":"5","name":"A5"}}],
         "moods":["slow","cool"],"groupings":["Live"],
-        "works":[{"name":"Symphony No. 5"}],"movements":[{"name":"Andante","number":2}]})j");
+        "works":[{"name":"Symphony No. 5"}],"movements":[{"name":"Andante","number":2,"count":4}]})j");
     check(s.artist == "A1 feat. A2" && s.tags.albumArtist == "A6 & A7",
           "display strings stay for the browser");
 
@@ -130,8 +130,9 @@ TEST_CASE(testTrackMultiValueFields) {
     check(hasField(f, "producer", "P") && hasField(f, "performer", "A5 (Bass)") &&
           count("performer") == 1, "other roles are their own fields, sub-role kept, duplicates dropped");
     check(hasField(f, "mood", "slow") && hasField(f, "mood", "cool") && hasField(f, "grouping", "Live") &&
-          hasField(f, "work", "Symphony No. 5") && hasField(f, "movementname", "Andante"),
-          "moods, groupings, works and movements are exported");
+          hasField(f, "work", "Symphony No. 5") && hasField(f, "movementname", "Andante") &&
+          hasField(f, "movementnumber", "2") && hasField(f, "movementtotal", "4"),
+          "moods, groupings, works and movements (name, number, total) are exported");
 
     const navidrome::TrackURI legacy =
         navidrome::parseTrackURI("navidrome://track/x?artist=A%2C%20B&albumArtist=C&composer=D");

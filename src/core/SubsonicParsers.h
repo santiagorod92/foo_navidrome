@@ -86,7 +86,13 @@ inline void parseMultiValues(const json::Value& s, TrackTags& t) {
     strings("moods", "mood");
     strings("groupings", "grouping");
     names("works", "work");
-    names("movements", "movementname");
+    for (auto* e : s["movements"].items()) {
+        addMultiValue(t, "movementname", jStr(*e, "name"));
+        const int number = jInt(*e, "number");
+        if (number > 0) addMultiValue(t, "movementnumber", std::to_string(number));
+        const int total = jInt(*e, "count");
+        if (total > 0) addMultiValue(t, "movementtotal", std::to_string(total));
+    }
 }
 
 inline ReplayGain parseReplayGain(const json::Value& o) {
