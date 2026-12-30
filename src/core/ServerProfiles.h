@@ -16,6 +16,7 @@ struct ServerProfile {
     std::string url;
     std::string username;
     std::string password;
+    std::string apiKey;
     std::string customHeaders;
     bool        libraryFilter = false;
     std::string libraryIds;
@@ -31,6 +32,7 @@ inline std::string formatServerProfiles(const std::vector<ServerProfile>& profil
     for (const auto& p : profiles) {
         out += "name=" + percentEncode(p.name) + "&url=" + percentEncode(p.url) +
                "&user=" + percentEncode(p.username) + "&pass=" + percentEncode(p.password) +
+               "&apikey=" + percentEncode(p.apiKey) +
                "&headers=" + percentEncode(p.customHeaders) +
                "&filter=" + (p.libraryFilter ? "1" : "0") + "&libs=" + percentEncode(p.libraryIds) + "\n";
     }
@@ -56,6 +58,7 @@ inline std::vector<ServerProfile> parseServerProfiles(const std::string& text) {
                 else if (key == "url")     p.url = value;
                 else if (key == "user")    p.username = value;
                 else if (key == "pass")    p.password = value;
+                else if (key == "apikey")  p.apiKey = value;
                 else if (key == "headers") p.customHeaders = value;
                 else if (key == "filter")  p.libraryFilter = value == "1";
                 else if (key == "libs")    p.libraryIds = value;

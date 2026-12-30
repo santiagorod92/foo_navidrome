@@ -12,6 +12,7 @@ inline constexpr GUID cfgServerUrl              = make(0x01, 0x01);
 inline constexpr GUID cfgUsername               = make(0x01, 0x02);
 inline constexpr GUID cfgPassword               = make(0x01, 0x03);
 inline constexpr GUID cfgSalt                   = make(0x01, 0x04);
+inline constexpr GUID cfgApiKey                 = make(0x01, 0x06);
 inline constexpr GUID prefsPage                 = make(0x01, 0x05);
 inline constexpr GUID mainmenuOpenBrowser       = make(0x01, 0x07);
 inline constexpr GUID macLibraryViewer          = make(0x01, 0x08);

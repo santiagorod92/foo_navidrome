@@ -10,6 +10,7 @@ namespace navidrome {
 extern cfg_string cfg_server_url;
 extern cfg_string cfg_username;
 extern cfg_string cfg_password;
+extern cfg_string cfg_api_key;
 extern cfg_string cfg_salt;
 extern cfg_string cfg_custom_headers;
 extern cfg_var_modern::cfg_bool cfg_scrobble;

@@ -295,6 +295,7 @@ struct MacSettingsProvider : navidrome::ISettingsProvider {
         s.serverUrl     = navidrome::cfg_server_url.get().c_str();
         s.username      = navidrome::cfg_username.get().c_str();
         s.password      = navidrome::cfg_password.get().c_str();
+        s.apiKey        = navidrome::cfg_api_key.get().c_str();
         pfc::string8 salt = navidrome::cfg_salt.get();
         s.salt          = navidrome::effectiveSalt(salt.c_str());
         s.streamFormat  = navidrome::cfg_stream_format.get().c_str();

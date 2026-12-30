@@ -99,6 +99,7 @@ struct WinSettingsProvider : navidrome::ISettingsProvider {
         s.serverUrl     = navidrome::cfg_server_url.get().c_str();
         s.username      = navidrome::cfg_username.get().c_str();
         s.password      = navidrome::cfg_password.get().c_str();
+        s.apiKey        = navidrome::cfg_api_key.get().c_str();
         s.salt          = navidrome::effectiveSalt(navidrome::cfg_salt.get().c_str());
         s.streamFormat  = navidrome::cfg_stream_format.get().c_str();
         s.maxBitrate    = static_cast<int>(navidrome::cfg_max_bitrate.get());

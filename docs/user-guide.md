@@ -31,6 +31,15 @@ under its host name. Tracks already in your playlists don't record which server
 they came from: they play from the selected server, so tracks from another
 server play again once you switch back to it.
 
+Instead of a password you can authenticate with a **Navidrome API key**. These
+are revocable, per-player keys added in **Navidrome 0.65**: open your Navidrome
+account › **Players**, create a key and paste it into the **API key** field. It
+is an alternative to the password, not an addition — the Subsonic protocol
+rejects sending both — so while the field holds a key the user name and password
+are ignored and greyed out. Clear the field to go back to password login. The
+key is masked like the password and never appears in the log or Copy
+Diagnostics. It round-trips with each server profile.
+
 foo_navidrome follows foobar2000's own proxy setting (**Preferences ›
 Networking › Proxy server**), on Windows and macOS: **No proxy** connects
 directly, **Use system proxy settings** (the default) uses the system's proxy,

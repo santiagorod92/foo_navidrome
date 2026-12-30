@@ -29,6 +29,7 @@ struct SubsonicSettings {
     std::string username;
     std::string password;
     std::string salt;
+    std::string apiKey;
     std::string streamFormat;
     int         maxBitrate = 0;
     bool        libraryFilter = false;
@@ -49,6 +50,7 @@ public:
     bool         ping(std::string& outError);
     bool         serverInfo(ServerInfo& out, std::string& outError);
     bool         capabilities(ServerInfo& out);
+    bool         tokenInfo(std::string& outUsername, std::string& outError);
 
     std::vector<MusicFolder>  getMusicFolders(std::string& outError);
     std::vector<MusicFolder>  cachedMusicFolders();

@@ -150,6 +150,34 @@ TEST_CASE(testSubsonicCore) {
 
     {
         FakeTransport tx; FakeSettings cfg; cfg.s = basicSettings();
+        cfg.s.apiKey = "nd_abc 123";
+        SubsonicCore core(tx, cfg);
+        const std::string url = core.buildURL("ping.view");
+        check(url.find("apiKey=nd_abc%20123") != std::string::npos,
+              "an API key is sent as apiKey= (percent-encoded)");
+        check(url.find("u=") == std::string::npos && url.find("&t=") == std::string::npos &&
+              url.find("&s=") == std::string::npos,
+              "apiKey auth omits u/t/s (OpenSubsonic rejects mixing them, error 43)");
+        check(core.isConfigured(), "isConfigured true with a URL and an API key, no username/password");
+        FakeSettings noAuth; noAuth.s.serverUrl = "http://h";
+        SubsonicCore coreNoAuth(tx, noAuth);
+        check(!coreNoAuth.isConfigured(), "isConfigured false with neither API key nor username/password");
+    }
+
+    {
+        FakeTransport tx; FakeSettings cfg; cfg.s = basicSettings(); cfg.s.apiKey = "k";
+        tx.routes.push_back({"tokenInfo.view",
+            R"({"subsonic-response":{"status":"ok","tokenInfo":{"username":"alice"}}})"});
+        SubsonicCore core(tx, cfg);
+        std::string user, err;
+        check(core.tokenInfo(user, err) && err.empty() && user == "alice" &&
+              tx.urls.back().find("/rest/tokenInfo.view?") != std::string::npos &&
+              tx.urls.back().find("apiKey=k") != std::string::npos,
+              "tokenInfo returns the username the API key belongs to");
+    }
+
+    {
+        FakeTransport tx; FakeSettings cfg; cfg.s = basicSettings();
         tx.forcedError = { navidrome::ErrorKind::Network, 0, 0, "reset" };
         tx.failTimes = 2;
         SubsonicCore core(tx, cfg);

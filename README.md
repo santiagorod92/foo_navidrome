@@ -31,6 +31,10 @@ The [full feature list](docs/features.md) has everything.
 4. Open the browser with **File › Open Navidrome Browser**, or add the **Navidrome Browser** panel
    to your layout.
 
+Instead of a password you can paste a **Navidrome API key** (Navidrome 0.65 or newer, from your
+account › Players). It's one or the other: while a key is set the user name and password are
+ignored, and the fields are greyed out.
+
 The [user guide](docs/user-guide.md) covers every setting, the lyrics panel, offline playback,
 showing ratings in the playlist and more.
 

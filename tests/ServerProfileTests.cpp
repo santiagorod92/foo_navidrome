@@ -18,18 +18,20 @@ navidrome::ServerProfile fields(const std::string& url, const std::string& user)
 TEST_CASE(testServerProfileFormat) {
     navidrome::ServerProfile a;
     a.name = "Home & away"; a.url = "https://music.example.com/"; a.username = "me";
-    a.password = "p&ss=wörd\n"; a.customHeaders = "CF-Access-Client-Id: x\nCF-Access-Client-Secret: y";
+    a.password = "p&ss=wörd\n"; a.apiKey = "nd_key=42&x"; a.customHeaders = "CF-Access-Client-Id: x\nCF-Access-Client-Secret: y";
     a.libraryFilter = true; a.libraryIds = "1,3";
     navidrome::ServerProfile b;
     b.name = "Friend"; b.url = "http://10.0.0.2:4533";
     auto back = navidrome::parseServerProfiles(navidrome::formatServerProfiles({ a, b }));
     check(back.size() == 2 && back[0].name == a.name && back[0].url == a.url && back[0].username == "me" &&
-          back[0].password == a.password && back[0].customHeaders == a.customHeaders &&
+          back[0].password == a.password && back[0].apiKey == a.apiKey && back[0].customHeaders == a.customHeaders &&
           back[0].libraryFilter && back[0].libraryIds == "1,3" &&
-          back[1].name == "Friend" && !back[1].libraryFilter && back[1].password.empty(),
-          "profiles round-trip, including separators and newlines inside values");
+          back[1].name == "Friend" && !back[1].libraryFilter && back[1].password.empty() && back[1].apiKey.empty(),
+          "profiles round-trip, including the API key, separators and newlines inside values");
     check(navidrome::parseServerProfiles("url=x\n\nname=Ok&junk\n").size() == 1,
           "lines without a name are skipped");
+    check(navidrome::parseServerProfiles("name=Old&url=x&user=u&pass=p\n")[0].apiKey.empty(),
+          "a profile line written before the API key field parses with an empty key");
 }
 
 TEST_CASE(testServerProfileNames) {

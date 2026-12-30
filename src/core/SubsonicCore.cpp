@@ -84,14 +84,18 @@ std::string SubsonicCore::generateToken(const std::string& password, const std::
 
 bool SubsonicCore::isConfigured() const {
     const SubsonicSettings s = m_settings.load();
-    return !s.serverUrl.empty() && !s.username.empty() && !s.password.empty();
+    if (s.serverUrl.empty()) return false;
+    if (!s.apiKey.empty()) return true;
+    return !s.username.empty() && !s.password.empty();
 }
 
 std::string SubsonicCore::authParams() const {
     const SubsonicSettings s = m_settings.load();
+    const std::string common = "&v=1.16.1&c=foo_navidrome&f=json";
+    if (!s.apiKey.empty())
+        return "apiKey=" + enc(s.apiKey) + common;
     const std::string token = md5Hex(s.password + s.salt);
-    return "u=" + enc(s.username) + "&t=" + token + "&s=" + s.salt +
-           "&v=1.16.1&c=foo_navidrome&f=json";
+    return "u=" + enc(s.username) + "&t=" + token + "&s=" + s.salt + common;
 }
 
 std::string SubsonicCore::buildURL(const std::string& endpoint, const std::string& extra) const {
@@ -232,6 +236,16 @@ bool SubsonicCore::capabilities(ServerInfo& out) {
     }
     std::string err;
     return serverInfo(out, err);
+}
+
+bool SubsonicCore::tokenInfo(std::string& outUsername, std::string& outError) {
+    outUsername.clear();
+    std::string body = httpGet(buildURL("tokenInfo.view"), outError);
+    if (body.empty()) return false;
+    json::Value inner = checkResponse(body, outError);
+    if (inner.isNull()) return false;
+    outUsername = inner["tokenInfo"]["username"].asString();
+    return true;
 }
 
 std::vector<MusicFolder> SubsonicCore::getMusicFolders(std::string& outError) {

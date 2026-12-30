@@ -10,6 +10,7 @@ namespace navidrome {
 cfg_string cfg_server_url(guids::cfgServerUrl, "http://localhost:4533/");
 cfg_string cfg_username(guids::cfgUsername, "");
 cfg_string cfg_password(guids::cfgPassword, "");
+cfg_string cfg_api_key(guids::cfgApiKey, "");
 cfg_string cfg_salt(guids::cfgSalt, "fb2k_navidrome");
 cfg_string cfg_custom_headers(guids::cfgCustomHeaders, "");
 cfg_var_modern::cfg_bool cfg_scrobble(guids::cfgScrobble, true);
@@ -36,6 +37,7 @@ ServerProfile activeServerFields() {
     p.url           = cfg_server_url.get().c_str();
     p.username      = cfg_username.get().c_str();
     p.password      = cfg_password.get().c_str();
+    p.apiKey        = cfg_api_key.get().c_str();
     p.customHeaders = cfg_custom_headers.get().c_str();
     p.libraryFilter = cfg_library_filter.get();
     p.libraryIds    = cfg_library_ids.get().c_str();
@@ -58,6 +60,7 @@ void loadServerFields(const ServerProfile& p) {
     cfg_server_url.set(p.url.c_str());
     cfg_username.set(p.username.c_str());
     cfg_password.set(p.password.c_str());
+    cfg_api_key.set(p.apiKey.c_str());
     cfg_custom_headers.set(p.customHeaders.c_str());
     cfg_library_filter.set(p.libraryFilter);
     cfg_library_ids.set(p.libraryIds.c_str());
