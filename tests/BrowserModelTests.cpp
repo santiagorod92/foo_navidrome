@@ -39,6 +39,25 @@ TEST_CASE(testHiddenCategories) {
           "buildCategoryNodes drops hidden kinds and keeps the rest in order");
 }
 
+TEST_CASE(testChildLoadRetry) {
+    using navidrome::BrowserNode;
+    auto album = std::make_shared<BrowserNode>();
+    album->type = BrowserNode::Album;
+    album->childrenLoaded = true;
+    album->children = { navidrome::childLoadErrorNode("HTTP 502") };
+    check(album->children.front()->type == BrowserNode::Error, "a failed load leaves one error row");
+    check(album->children.front()->displayName.find("HTTP 502") != std::string::npos,
+          "the error row quotes the server error");
+    check(navidrome::childrenFailed(*album), "a node whose only child is an error row failed");
+    navidrome::resetChildrenForRetry(*album);
+    check(!album->childrenLoaded && album->children.empty() && !album->isLoading,
+          "a retry clears the children so the next expand fetches again");
+    check(!navidrome::childrenFailed(*album), "a reset node is no longer failed");
+    album->childrenLoaded = true;
+    album->children = { navidrome::makeSongNode(navidrome::Song{}) };
+    check(!navidrome::childrenFailed(*album), "loaded songs are not a failure");
+}
+
 TEST_CASE(testDecadeHelpers) {
     using navidrome::BrowserNode;
     using V = std::vector<int>;

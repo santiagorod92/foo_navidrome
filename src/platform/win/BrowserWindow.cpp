@@ -467,10 +467,8 @@ void BrowserWindow::populateChildren(LoadedPayload* payload) {
     parent->children       = payload->nodes;
 
     if (!payload->error.empty()) {
-        auto errNode = std::make_shared<NavidromeNode>();
-        errNode->type        = NavidromeNode::Error;
-        errNode->displayName = trf("Error: {0}", { payload->error });
-        parent->children     = { errNode };
+        NAVIDROME_WARN("UI", "expand " + parent->displayName + " failed: " + payload->error);
+        parent->children = { navidrome::childLoadErrorNode(payload->error) };
     }
 
     {
@@ -546,7 +544,42 @@ LRESULT BrowserWindow::OnTreeExpanding(LPNMHDR pnmh) {
     if (pnm->action != TVE_EXPAND) return 0;
 
     auto node = nodeForItem(pnm->itemNew.hItem);
-    if (!node || node->childrenLoaded || node->isLoading) return 0;
+    if (node && navidrome::childrenFailed(*node)) {
+        deleteChildItems(pnm->itemNew.hItem);
+        navidrome::resetChildrenForRetry(*node);
+        NAVIDROME_LOG("UI", "expand: retrying " + node->displayName);
+    }
+    loadChildren(node);
+    return 0;
+}
+
+void BrowserWindow::deleteChildItems(HTREEITEM hParent) {
+    TreeRebuild rebuild(*this);
+    for (HTREEITEM h = m_tree.GetChildItem(hParent); h;) {
+        HTREEITEM next = m_tree.GetNextSiblingItem(h);
+        m_nodeMap.erase(h);
+        m_tree.DeleteItem(h);
+        h = next;
+    }
+}
+
+bool BrowserWindow::retryFailedLoad(HTREEITEM hItem) {
+    auto node = nodeForItem(hItem);
+    if (!node || node->type != NavidromeNode::Error) return false;
+    HTREEITEM hParent = m_tree.GetParentItem(hItem);
+    auto parent = nodeForItem(hParent);
+    if (!parent) return true;
+    m_tree.SelectItem(hParent);
+    deleteChildItems(hParent);
+    navidrome::resetChildrenForRetry(*parent);
+    NAVIDROME_LOG("UI", "retrying " + parent->displayName);
+    loadChildren(parent);
+    m_tree.Expand(hParent, TVE_EXPAND);
+    return true;
+}
+
+void BrowserWindow::loadChildren(const std::shared_ptr<NavidromeNode>& node) {
+    if (!node || node->childrenLoaded || node->isLoading) return;
     node->isLoading = true;
 
     auto loadNode = std::make_shared<NavidromeNode>();
@@ -563,8 +596,6 @@ LRESULT BrowserWindow::OnTreeExpanding(LPNMHDR pnmh) {
         PostMessage(WM_NAVIDROME_CHILDREN,
                     reinterpret_cast<WPARAM>(payload), 0);
     }).detach();
-
-    return 0;
 }
 
 LRESULT BrowserWindow::OnTreeDblClick(LPNMHDR) {
@@ -572,6 +603,7 @@ LRESULT BrowserWindow::OnTreeDblClick(LPNMHDR) {
     if (!hSel) return 0;
     auto node = nodeForItem(hSel);
     if (!node) return 0;
+    if (retryFailedLoad(hSel)) return 0;
     if (node->type == NavidromeNode::Song || node->type == NavidromeNode::Radio)
         enqueueNodes({ node }, true);
     else if (navidrome::isAllSongsNode(*node))
@@ -815,6 +847,7 @@ void BrowserWindow::OnRandomMix(UINT, int, HWND) {
 }
 
 LRESULT BrowserWindow::OnTreeReturn(LPNMHDR) {
+    if (HTREEITEM hSel = m_tree.GetSelectedItem(); hSel && retryFailedLoad(hSel)) return 0;
     queueSelected(true, true);
     return 0;
 }

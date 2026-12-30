@@ -488,8 +488,11 @@ NSNotificationName const NavidromeBrowserSectionsDidChangeNotification =
             node.childrenLoaded = YES;
             [node.children removeAllObjects];
             if (err) {
+                NAVIDROME_WARN("UI", "expand " + NDStd(node.displayName) + " failed: " +
+                                         NDStd(err.localizedDescription));
                 [node.children addObject:[NavidromeNode errorNodeWithMessage:
-                    NDTrf("Error: {0}", { NDStd(err.localizedDescription) })]];
+                    NDTrf("Error: {0}. Double-click or press Enter to retry.",
+                          { NDStd(err.localizedDescription) })]];
             } else {
                 [node.children addObjectsFromArray:childNodes];
             }
@@ -630,7 +633,26 @@ NSNotificationName const NavidromeBrowserSectionsDidChangeNotification =
 }
 
 - (void)commitSelectionFromKeyboard {
+    NSInteger row = _outlineView.selectedRow;
+    if (row >= 0 && [self retryFailedLoadAt:[_outlineView itemAtRow:row]]) return;
     [self addNodesToPlaylist:[self selectedNodes] play:YES closeWhenDone:YES];
+}
+
+static BOOL childrenFailed(NavidromeNode *n) {
+    return n.childrenLoaded && n.children.count == 1 && n.children.firstObject.type == NavidromeNodeTypeError;
+}
+
+- (BOOL)retryFailedLoadAt:(NavidromeNode *)node {
+    if (node.type != NavidromeNodeTypeError) return NO;
+    NavidromeNode *parent = [_outlineView parentForItem:node];
+    if (!parent) return YES;
+    NAVIDROME_LOG("UI", "retrying " + NDStd(parent.displayName));
+    parent.childrenLoaded = NO;
+    [self loadChildrenOfNode:parent inOutlineView:_outlineView];
+    NSInteger parentRow = [_outlineView rowForItem:parent];
+    if (parentRow >= 0)
+        [_outlineView selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)parentRow] byExtendingSelection:NO];
+    return YES;
 }
 
 - (void)closeStandaloneWindow {
@@ -860,6 +882,7 @@ static BOOL isArtistSubCategoryNode(NavidromeNode *n) {
     if (row < 0) return;
     NavidromeNode *node = [_outlineView itemAtRow:row];
     if (!node) return;
+    if ([self retryFailedLoadAt:node]) return;
 
     if (node.type == NavidromeNodeTypeSong || node.type == NavidromeNodeTypeRadioStation ||
         node.isAllSongs) {
@@ -913,10 +936,12 @@ static BOOL isArtistSubCategoryNode(NavidromeNode *n) {
     if (node.type == NavidromeNodeTypeLoading || node.type == NavidromeNodeTypeError) {
         cell.textColor = [NSColor secondaryLabelColor];
         cell.stringValue = [tableColumn.identifier isEqualToString:@"name"] ? node.displayName : @"";
+        cell.toolTip = node.type == NavidromeNodeTypeError ? node.displayName : nil;
         return cell;
     }
 
     cell.textColor = [NSColor labelColor];
+    cell.toolTip = nil;
 
     navidrome::NodeDisplay d = navidrome::nodeDisplay([node coreNode]);
 
@@ -944,6 +969,15 @@ static BOOL isArtistSubCategoryNode(NavidromeNode *n) {
     }
 
     return cell;
+}
+
+- (void)outlineViewItemDidCollapse:(NSNotification *)notification {
+    NavidromeNode *node = notification.userInfo[@"NSObject"];
+    if (!node || !childrenFailed(node) || node.isLoading) return;
+    NAVIDROME_LOG("UI", "collapse: " + NDStd(node.displayName) + " will load again on expand");
+    node.childrenLoaded = NO;
+    [node.children removeAllObjects];
+    [_outlineView reloadItem:node reloadChildren:YES];
 }
 
 - (void)outlineViewItemWillExpand:(NSNotification *)notification {

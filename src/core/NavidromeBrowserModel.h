@@ -241,6 +241,20 @@ inline BrowserNodePtr errorNode(const std::string& msg) {
     return n;
 }
 
+inline BrowserNodePtr childLoadErrorNode(const std::string& error) {
+    return errorNode(trf("Error: {0}. Double-click or press Enter to retry.", { error }));
+}
+
+inline bool childrenFailed(const BrowserNode& n) {
+    return n.childrenLoaded && n.children.size() == 1 && n.children.front()->type == BrowserNode::Error;
+}
+
+inline void resetChildrenForRetry(BrowserNode& n) {
+    n.children.clear();
+    n.childrenLoaded = false;
+    n.isLoading = false;
+}
+
 inline std::vector<int> decadeStarts(int oldestYear, int newestYear) {
     std::vector<int> out;
     if (oldestYear <= 0 || newestYear <= 0) return out;

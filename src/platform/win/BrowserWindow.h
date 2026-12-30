@@ -180,6 +180,9 @@ private:
     void    loadArtists();
     void    populateRoot(LoadedPayload* payload);
     void    populateChildren(LoadedPayload* payload);
+    void    loadChildren(const std::shared_ptr<NavidromeNode>& node);
+    bool    retryFailedLoad(HTREEITEM hItem);
+    void    deleteChildItems(HTREEITEM hParent);
     void    populateSearchResults(LoadedPayload* payload);
     void    restoreBrowseTree();
     void    clearTree();
