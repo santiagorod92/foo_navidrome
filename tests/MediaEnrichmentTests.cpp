@@ -2,7 +2,10 @@
 #include "../src/core/MediaEnrichmentLogic.h"
 #include "../src/core/SubsonicTypes.h"
 
+#include <filesystem>
+#include <random>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace {
@@ -183,6 +186,41 @@ TEST_CASE(testClassification) {
         R"({"subsonic-response":{"status":"failed"}})")) ==
         FetchClass::InvalidContent,
         "a failed response with no code field falls through to content inspection");
+}
+
+TEST_CASE(testCoverDiskCache) {
+    std::random_device rd;
+    const auto dir = std::filesystem::temp_directory_path() /
+        ("foo_navidrome_covers_test_" + std::to_string(rd()));
+    const auto u8 = dir.u8string();
+    const std::string root(u8.begin(), u8.end());
+    auto& cache = navidrome::CoverCache::instance();
+    cache.clear();
+    cache.setDiskDirectory(root, 1024);
+    cache.put("https://server", "user", "al-1@300", {9, 8, 7});
+    cache.clear();
+    check(cache.get("https://server", "user", "al-1@300") == std::vector<std::uint8_t>({9, 8, 7}),
+        "a cover survives a memory clear through the disk tier");
+    check(cache.get("https://server", "other", "al-1@300").empty(), "the disk tier separates users");
+    check(cache.diskFileName("https://server", "user", "a/b\\c").find_first_of("/\\") == std::string::npos,
+        "disk file names never carry path separators");
+    std::error_code ec;
+    check(!std::filesystem::exists(dir / "x.part", ec), "no partial file is left behind");
+    for (int index = 0; index < 8; ++index)
+        cache.put("https://server", "user", "big-" + std::to_string(index), std::vector<std::uint8_t>(300, 1));
+    cache.evictDisk();
+    std::uint64_t total = 0;
+    std::size_t parts = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+        total += entry.file_size();
+        if (entry.path().extension() == ".part") ++parts;
+    }
+    check(total <= 1024, "the disk tier is trimmed to its limit");
+    check(parts == 0, "every write is renamed into place");
+    cache.setDiskDirectory("", 0);
+    cache.clear();
+    check(cache.get("https://server", "user", "al-1@300").empty(), "without a directory only memory is used");
+    std::filesystem::remove_all(dir, ec);
 }
 
 TEST_CASE(testCache) {

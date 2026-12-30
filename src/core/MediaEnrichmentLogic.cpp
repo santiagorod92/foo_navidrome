@@ -9,12 +9,19 @@
 #endif
 
 #include "MediaEnrichmentLogic.h"
+#include "OfflineCache.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <chrono>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <iomanip>
+#include <iterator>
 #include <sstream>
+#include <system_error>
 
 #if defined(_WIN32)
 #pragma comment(lib, "advapi32.lib")
@@ -216,11 +223,23 @@ std::string CoverCache::makeKey(const std::string& serverUrl,
 std::vector<std::uint8_t> CoverCache::get(const std::string& serverUrl,
                                           const std::string& username,
                                           const std::string& coverId) {
+    const auto key = makeKey(serverUrl, username, coverId);
+    std::string diskName;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        const auto found = m_cache.find(key);
+        if (found != m_cache.end()) {
+            found->second.accessSequence = ++m_accessSequence;
+            return found->second.bytes;
+        }
+        if (m_diskRoot.empty()) return {};
+        diskName = diskFileName(serverUrl, username, coverId);
+    }
+    auto bytes = readDisk(diskName);
+    if (bytes.empty()) return {};
     std::lock_guard<std::mutex> lock(m_mutex);
-    const auto found = m_cache.find(makeKey(serverUrl, username, coverId));
-    if (found == m_cache.end()) return {};
-    found->second.accessSequence = ++m_accessSequence;
-    return found->second.bytes;
+    putMemory(key, bytes);
+    return bytes;
 }
 
 void CoverCache::put(const std::string& serverUrl,
@@ -228,8 +247,22 @@ void CoverCache::put(const std::string& serverUrl,
                      const std::string& coverId,
                      const std::vector<std::uint8_t>& bytes) {
     if (bytes.empty() || bytes.size() > kMaxBytes) return;
-    std::lock_guard<std::mutex> lock(m_mutex);
-    const auto key = makeKey(serverUrl, username, coverId);
+    bool evict = false;
+    std::string diskName;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        putMemory(makeKey(serverUrl, username, coverId), bytes);
+        if (!m_diskRoot.empty()) {
+            diskName = diskFileName(serverUrl, username, coverId);
+            evict = ++m_diskWrites % kDiskEvictEvery == 0;
+        }
+    }
+    if (diskName.empty()) return;
+    writeDisk(diskName, bytes);
+    if (evict) evictDisk();
+}
+
+void CoverCache::putMemory(const std::string& key, const std::vector<std::uint8_t>& bytes) {
     auto& entry = m_cache[key];
     m_totalBytes -= entry.bytes.size();
     entry.bytes = bytes;
@@ -237,6 +270,96 @@ void CoverCache::put(const std::string& serverUrl,
     m_totalBytes += entry.bytes.size();
     while (m_cache.size() > kMaxEntries || m_totalBytes > kMaxBytes)
         evictLeastRecentlyUsed();
+}
+
+void CoverCache::setDiskDirectory(const std::string& rootUtf8, std::uint64_t limitBytes) {
+    std::error_code ec;
+    if (!rootUtf8.empty()) std::filesystem::create_directories(offline::fsPath(rootUtf8), ec);
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_diskRoot = ec ? std::string() : rootUtf8;
+    m_diskLimit = limitBytes;
+}
+
+std::string CoverCache::diskFileName(const std::string& serverUrl,
+                                     const std::string& username,
+                                     const std::string& coverId) const {
+    return md5Hex(makeKey(serverUrl, username, coverId)) + ".img";
+}
+
+std::vector<std::uint8_t> CoverCache::readDisk(const std::string& name) {
+    std::string root;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        root = m_diskRoot;
+    }
+    if (root.empty()) return {};
+    const auto path = offline::fsPath(root) / offline::fsPath(name);
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return {};
+    std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    if (bytes.size() > kMaxBytes) return {};
+    std::error_code ec;
+    std::filesystem::last_write_time(path, std::filesystem::file_time_type::clock::now(), ec);
+    return bytes;
+}
+
+void CoverCache::writeDisk(const std::string& name, const std::vector<std::uint8_t>& bytes) {
+    std::string root;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        root = m_diskRoot;
+    }
+    if (root.empty()) return;
+    static std::atomic<std::uint64_t> counter{0};
+    const auto dir = offline::fsPath(root);
+    const auto finalPath = dir / offline::fsPath(name);
+    const auto part = dir / offline::fsPath(name + "." + std::to_string(++counter) + ".part");
+    {
+        std::ofstream out(part, std::ios::binary | std::ios::trunc);
+        if (!out) return;
+        out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        if (!out) {
+            out.close();
+            std::error_code ec;
+            std::filesystem::remove(part, ec);
+            return;
+        }
+    }
+    std::error_code ec;
+    std::filesystem::rename(part, finalPath, ec);
+    if (ec) std::filesystem::remove(part, ec);
+}
+
+std::size_t CoverCache::evictDisk() {
+    std::string root;
+    std::uint64_t limit = 0;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        root = m_diskRoot;
+        limit = m_diskLimit;
+    }
+    if (root.empty()) return 0;
+    const auto dir = offline::fsPath(root);
+    std::vector<offline::CacheFile> files;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code fec;
+        if (!it->is_regular_file(fec)) continue;
+        const auto u8 = it->path().filename().u8string();
+        offline::CacheFile f;
+        f.name.assign(u8.begin(), u8.end());
+        f.size = static_cast<std::uint64_t>(it->file_size(fec));
+        const auto t = std::filesystem::last_write_time(it->path(), fec);
+        f.mtime = std::chrono::duration_cast<std::chrono::seconds>(t.time_since_epoch()).count();
+        files.push_back(std::move(f));
+    }
+    std::size_t removed = 0;
+    for (const auto& name : offline::evictionPlan(std::move(files), limit, 0)) {
+        std::error_code rec;
+        if (std::filesystem::remove(dir / offline::fsPath(name), rec)) ++removed;
+    }
+    return removed;
 }
 
 void CoverCache::evictLeastRecentlyUsed() {

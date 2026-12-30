@@ -58,7 +58,7 @@ navidrome::IBrowserClient& navidrome::libraryClient() {
     return inst;
 }
 
-std::vector<uint8_t> navidrome::libraryFetchCover(const std::string& id, int size, abort_callback& abort) {
+std::vector<uint8_t> navidrome::libraryFetchCoverFromServer(const std::string& id, int size, abort_callback& abort) {
     abort.check();
     @autoreleasepool {
         NSURL *url = [SubsonicClient.sharedClient coverArtURLForId:@(id.c_str()) size:size];

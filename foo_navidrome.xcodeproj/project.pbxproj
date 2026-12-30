@@ -44,6 +44,7 @@
 		FE0BADD00000000000000002 /* NavidromeOfflineCache.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADD00000000000000001 /* NavidromeOfflineCache.cpp */; };
 		FE0BADD40000000000000002 /* NavidromeLastFm.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADD40000000000000001 /* NavidromeLastFm.cpp */; };
 		FE0BADD10000000000000002 /* OfflineCache.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADD10000000000000001 /* OfflineCache.cpp */; };
+		FE0BADD70000000000000002 /* MediaEnrichmentLogic.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADD70000000000000001 /* MediaEnrichmentLogic.cpp */; };
 		FE0BADD20000000000000002 /* I18n.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADD20000000000000001 /* I18n.cpp */; };
 		FE0BADD30000000000000002 /* I18nTable.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADD30000000000000001 /* I18nTable.cpp */; };
 		FE0BAE130000000000000002 /* miniz.c in Sources */ = {isa = PBXBuildFile; fileRef = FE0BAE130000000000000001 /* miniz.c */; settings = {COMPILER_FLAGS = "-w"; }; };
@@ -104,6 +105,7 @@
 		FE0BADD00000000000000001 /* NavidromeOfflineCache.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = NavidromeOfflineCache.cpp; sourceTree = "<group>"; };
 		FE0BADD40000000000000001 /* NavidromeLastFm.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = NavidromeLastFm.cpp; sourceTree = "<group>"; };
 		FE0BADD10000000000000001 /* OfflineCache.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = OfflineCache.cpp; sourceTree = "<group>"; };
+		FE0BADD70000000000000001 /* MediaEnrichmentLogic.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MediaEnrichmentLogic.cpp; sourceTree = "<group>"; };
 		FE0BADD20000000000000001 /* I18n.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = I18n.cpp; sourceTree = "<group>"; };
 		FE0BADD30000000000000001 /* I18nTable.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = I18nTable.cpp; sourceTree = "<group>"; };
 		FE0BAE130000000000000001 /* miniz.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = miniz.c; path = third_party/panels_ui/third_party/miniz/miniz.c; sourceTree = SOURCE_ROOT; };
@@ -195,6 +197,7 @@
 				FE0BADD00000000000000001 /* NavidromeOfflineCache.cpp */,
 				FE0BADD40000000000000001 /* NavidromeLastFm.cpp */,
 				FE0BADD10000000000000001 /* OfflineCache.cpp */,
+				FE0BADD70000000000000001 /* MediaEnrichmentLogic.cpp */,
 				FE0BADD20000000000000001 /* I18n.cpp */,
 				FE0BADD30000000000000001 /* I18nTable.cpp */,
 				FE0BAE130000000000000001 /* miniz.c */,
@@ -334,6 +337,7 @@
 				FE0BADD00000000000000002 /* NavidromeOfflineCache.cpp in Sources */,
 				FE0BADD40000000000000002 /* NavidromeLastFm.cpp in Sources */,
 				FE0BADD10000000000000002 /* OfflineCache.cpp in Sources */,
+				FE0BADD70000000000000002 /* MediaEnrichmentLogic.cpp in Sources */,
 				FE0BADD20000000000000002 /* I18n.cpp in Sources */,
 				FE0BADD30000000000000002 /* I18nTable.cpp in Sources */,
 				FE0BAE130000000000000002 /* miniz.c in Sources */,

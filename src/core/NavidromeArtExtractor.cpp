@@ -2,12 +2,44 @@
 #include "NavidromeLibraryPlatform.h"
 #include "NavidromeDebugLog.h"
 #include "NavidromeGuids.h"
+#include "NavidromeSettings.h"
+#include "MediaEnrichmentLogic.h"
 #include "SubsonicTypes.h"
 #include <SDK/album_art.h>
 #include <SDK/album_art_helpers.h>
+#include <SDK/initquit.h>
+#include <thread>
 #include <string>
 
+std::vector<uint8_t> navidrome::libraryFetchCover(const std::string& id, int size, abort_callback& abort) {
+    const std::string server = cfg_server_url.get().c_str();
+    const std::string user = cfg_username.get().c_str();
+    const std::string key = size > 0 ? id + "@" + std::to_string(size) : id;
+    auto& cache = CoverCache::instance();
+    auto cached = cache.get(server, user, key);
+    if (!cached.empty()) return cached;
+    auto bytes = libraryFetchCoverFromServer(id, size, abort);
+    if (classifyBody({}, bytes) == FetchClass::Ok) cache.put(server, user, key, bytes);
+    return bytes;
+}
+
 namespace {
+
+class navidrome_cover_cache_initquit : public initquit {
+public:
+    void on_init() override {
+        const std::string root = filesystem::g_get_native_path(core_api::pathInProfile("foo_navidrome-covers")).c_str();
+        navidrome::CoverCache::instance().setDiskDirectory(root, navidrome::kCoverDiskLimitBytes);
+        std::thread([] {
+            navidrome::dbg::runGuarded("Art", "cover cache trim", [] {
+                const std::size_t removed = navidrome::CoverCache::instance().evictDisk();
+                NAVIDROME_LOG("Art", "cover disk cache ready, trimmed " + std::to_string(removed) + " file(s)");
+            });
+        }).detach();
+    }
+};
+
+static initquit_factory_t<navidrome_cover_cache_initquit> g_cover_cache_initquit;
 
 class navidrome_art_instance : public album_art_extractor_instance_v2 {
 public:
