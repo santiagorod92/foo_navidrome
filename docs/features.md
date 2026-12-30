@@ -38,6 +38,7 @@ Everything foo_navidrome does, and the platforms it runs on.
 - Live search across artists, albums and songs — results update as you type (debounced, no per-keystroke server hammering), grouped under **Artists**, **Albums** and **Songs**: an artist or album found there expands like it does in the tree, and Play Now / Add to Playlist on a group queues everything in it. Clear it with the **×** beside the field or **Esc** to get the full tree back
 - **Rescan** button (*Rescan Navidrome Library* section of Preferences › Tools › Navidrome) — triggers a server-side scan and shows live progress, for when files were added/removed server-side and you don't want to wait for Navidrome's own scan schedule
 - Album artwork displayed in Now Playing and playlists (fetched from Navidrome)
+- Requests to the server reuse one connection and ask for compressed (gzip) responses on Windows too, as they already did on macOS
 - Credentials saved in foobar2000's config (persistent across restarts)
 - Test Connection button to verify server connectivity
 - **Native `navidrome://` URI scheme**: tracks added to playlists store a stable URI, not a transient HTTP URL — playlists survive credential rotation or server URL changes

@@ -49,4 +49,16 @@ TEST_CASE(testProxyInvalidAddress) {
           "an invalid address is described");
 }
 
+TEST_CASE(testProxySessionKey) {
+    using navidrome::proxySessionKey;
+    check(proxySessionKey(parseProxyConfig(0, "")) == proxySessionKey(parseProxyConfig(0, "a:1")),
+          "No proxy ignores the stored address");
+    check(proxySessionKey(parseProxyConfig(2, "")) != proxySessionKey(parseProxyConfig(0, "")),
+          "system and none get different sessions");
+    check(proxySessionKey(parseProxyConfig(1, "h:1")) != proxySessionKey(parseProxyConfig(1, "h:2")),
+          "a custom proxy's port is part of the key");
+    check(proxySessionKey(parseProxyConfig(1, "u:a@h:1")) != proxySessionKey(parseProxyConfig(1, "u:b@h:1")),
+          "a changed proxy password gets a new session");
+}
+
 }

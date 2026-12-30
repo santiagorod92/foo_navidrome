@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <winhttp.h>
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace navidrome::win {
@@ -31,7 +32,7 @@ struct WinHttpTimeouts {
 };
 
 struct WinHttpRequest {
-    WinHttpHandle session;
+    std::shared_ptr<void> session;
     WinHttpHandle connection;
     WinHttpHandle request;
     std::wstring  proxyUser;

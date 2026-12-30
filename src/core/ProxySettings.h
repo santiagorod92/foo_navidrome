@@ -115,4 +115,10 @@ inline std::string describeProxy(const ProxyConfig& p) {
     return "system";
 }
 
+inline std::string proxySessionKey(const ProxyConfig& p) {
+    std::string key = describeProxy(p);
+    if (p.mode == ProxyMode::Custom) key += "|" + p.hostPort() + "|" + p.username + "|" + p.password;
+    return key;
+}
+
 }

@@ -144,9 +144,7 @@ static NSString *nsstr(const std::string &s) {
 
 - (NSURLSession *)session {
     const navidrome::ProxyConfig proxy = navidrome::currentProxyConfig();
-    std::string key = navidrome::describeProxy(proxy);
-    if (proxy.mode == navidrome::ProxyMode::Custom)
-        key += "|" + proxy.hostPort() + "|" + proxy.username + "|" + proxy.password;
+    const std::string key = navidrome::proxySessionKey(proxy);
     @synchronized(self) {
         if (_session && key == _key) return _session;
         NSURLSessionConfiguration *config = _factory();

@@ -4,6 +4,7 @@
 #include "../../core/NavidromeDebugLog.h"
 #include "../../core/NavidromeSettings.h"
 #include <atomic>
+#include <memory>
 #include <mutex>
 #include <vector>
 
@@ -49,6 +50,36 @@ HINTERNET openSession(const ProxyConfig& proxy) {
                        WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
 }
 
+void enableSessionFeatures(HINTERNET session) {
+    DWORD decompression = WINHTTP_DECOMPRESSION_FLAG_ALL;
+    const bool gzip = WinHttpSetOption(session, WINHTTP_OPTION_DECOMPRESSION,
+                                       &decompression, sizeof(decompression));
+    DWORD protocols = WINHTTP_PROTOCOL_FLAG_HTTP2;
+    const bool http2 = WinHttpSetOption(session, WINHTTP_OPTION_ENABLE_HTTP_PROTOCOL,
+                                        &protocols, sizeof(protocols));
+    NAVIDROME_LOG("HTTP", std::string("new WinHTTP session (compression ") + (gzip ? "on" : "unavailable") +
+                              ", HTTP/2 " + (http2 ? "on" : "unavailable") + ")");
+}
+
+std::shared_ptr<void> sharedSession(const ProxyConfig& proxy, DWORD& error) {
+    static std::mutex* mutex = new std::mutex;
+    static std::string* cachedKey = new std::string;
+    static std::shared_ptr<void>* cached = new std::shared_ptr<void>;
+    const std::string key = proxySessionKey(proxy);
+    std::lock_guard<std::mutex> lock(*mutex);
+    if (*cached && *cachedKey == key) return *cached;
+    HINTERNET h = openSession(proxy);
+    if (!h) {
+        error = GetLastError();
+        return {};
+    }
+    applySecureProtocols(h);
+    enableSessionFeatures(h);
+    *cached = std::shared_ptr<void>(h, [](void* p) { WinHttpCloseHandle(static_cast<HINTERNET>(p)); });
+    *cachedKey = key;
+    return *cached;
+}
+
 std::atomic<DWORD> g_proxyAuthScheme{0};
 
 DWORD pickProxyAuthScheme(DWORD supported) {
@@ -88,20 +119,18 @@ WinHttpRequest openWinHttpRequest(const std::string& url, const wchar_t* verb,
     }
 
     const ProxyConfig proxy = currentProxyConfig();
-    out.session = WinHttpHandle(openSession(proxy));
+    DWORD sessionError = 0;
+    out.session = sharedSession(proxy, sessionError);
     if (!out.session) {
         out.errorKind = ErrorKind::Network;
-        out.error = "WinHttpOpen failed (err=" + std::to_string(GetLastError()) + ")";
+        out.error = "WinHttpOpen failed (err=" + std::to_string(sessionError) + ")";
         return out;
     }
     if (proxy.mode == ProxyMode::Custom && proxy.hasCredentials()) {
         out.proxyUser     = u8ToWide(proxy.username);
         out.proxyPassword = u8ToWide(proxy.password);
     }
-    WinHttpSetTimeouts(out.session, 0, timeouts.connectMs, timeouts.sendMs, timeouts.receiveMs);
-    applySecureProtocols(out.session);
-
-    out.connection = WinHttpHandle(WinHttpConnect(out.session, host, uc.nPort, 0));
+    out.connection = WinHttpHandle(WinHttpConnect(static_cast<HINTERNET>(out.session.get()), host, uc.nPort, 0));
     if (!out.connection) {
         out.errorKind = classifyWinHttpError(GetLastError());
         out.error = "Connect failed";
@@ -116,6 +145,7 @@ WinHttpRequest openWinHttpRequest(const std::string& url, const wchar_t* verb,
         out.error = "WinHttpOpenRequest failed (err=" + std::to_string(GetLastError()) + ")";
         return out;
     }
+    WinHttpSetTimeouts(out.request, 0, timeouts.connectMs, timeouts.sendMs, timeouts.receiveMs);
 
     const std::string joined = joinHeaderLines(headerLines);
     if (!joined.empty()) {
