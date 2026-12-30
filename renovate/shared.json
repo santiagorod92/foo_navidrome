@@ -1,6 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":disableDependencyDashboard", ":semanticCommitTypeAll(chore)", "schedule:weekly"],
+  "extends": ["config:recommended", ":disableDependencyDashboard", ":semanticCommitTypeAll(chore)"],
+  "schedule": ["* * * * 1"],
   "labels": ["dependencies"],
   "customManagers": [
     {
