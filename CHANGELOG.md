@@ -1,3 +1,31 @@
+## [1.55.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.54.0...v1.55.0) (2026-12-30)
+
+### Highlights
+- **Sign in with a Navidrome API key.** On *Preferences › Tools › Navidrome* you can paste a
+  revocable, per-player **API key** instead of a password (create one in your Navidrome account ›
+  Players; needs **Navidrome 0.65** or newer). It's one or the other: while a key is set the user
+  name and password are greyed out and ignored. The key is masked and never appears in the log or
+  Copy Diagnostics.
+- **Sonic Path.** Select two or more Navidrome tracks, right-click › *Navidrome › Sonic Path*, and
+  get a new playlist that moves gradually from the first track to the last through audio-similar
+  songs. It needs a server with audio analysis (the OpenSubsonic `sonicSimilarity` extension, e.g.
+  the AudioMuse-AI plugin) and tells you when the server can't build one.
+
+### Added
+- **browser:** **Instant Mix** from a single song now uses the server's audio-similarity engine
+  (`getSonicSimilarTracks`, OpenSubsonic `sonicSimilarity`) when the server advertises it, for
+  closer matches, and falls back to the previous behaviour otherwise.
+- **tracks:** classical **movement number and total** are exported (`movementnumber` /
+  `movementtotal`) alongside the movement name.
+- **browser:** songs that already have an offline copy are marked with a `⤓` prefix in the browser
+  tree.
+
+### Changed
+- **scrobble:** when the server supports it (**Navidrome 0.62+**, OpenSubsonic `playbackReport`),
+  *now playing* is reported through `reportPlayback`, so Navidrome shows a live position and
+  play/pause/stop state while you listen. The play count is unchanged, and the whole thing follows
+  the *Report plays to Navidrome* switch.
+
 ## [1.54.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.53.0...v1.54.0) (2026-12-30)
 
 ### Added
