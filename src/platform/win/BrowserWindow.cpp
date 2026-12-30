@@ -737,7 +737,23 @@ LRESULT CALLBACK BrowserWindow::TreeSubclassProc(HWND hWnd, UINT msg, WPARAM wPa
                                                  LPARAM lParam, UINT_PTR, DWORD_PTR ref) {
     auto* self = reinterpret_cast<BrowserWindow*>(ref);
     if (msg == WM_LBUTTONDOWN && self->onTreeLButtonDown(lParam)) return 0;
+    if (msg == WM_KEYDOWN && self->onTreeKeyDown(wParam)) return 0;
     return ::DefSubclassProc(hWnd, msg, wParam, lParam);
+}
+
+bool BrowserWindow::onTreeKeyDown(WPARAM key) {
+    const bool ctrl = (::GetKeyState(VK_CONTROL) & 0x8000) != 0;
+    if (key == VK_F5 && !ctrl) {
+        NAVIDROME_LOG("UI", "key: F5 refresh");
+        OnRefresh(0, 0, nullptr);
+        return true;
+    }
+    if (key == 'F' && ctrl) {
+        m_search.SetFocus();
+        m_search.SendMessage(EM_SETSEL, 0, -1);
+        return true;
+    }
+    return false;
 }
 
 LRESULT BrowserWindow::OnTreeSelChanged(LPNMHDR pnmh) {
@@ -905,6 +921,10 @@ void BrowserWindow::OnRandomMix(UINT, int, HWND) {
 
 LRESULT BrowserWindow::OnTreeReturn(LPNMHDR) {
     if (HTREEITEM hSel = m_tree.GetSelectedItem(); hSel && retryFailedLoad(hSel)) return 0;
+    if (::GetKeyState(VK_SHIFT) & 0x8000) {
+        queueSelected(false, false);
+        return 0;
+    }
     queueSelected(true, true);
     return 0;
 }
@@ -943,8 +963,8 @@ void BrowserWindow::OnContextMenu(CWindow wnd, CPoint point) {
 
     CMenu menu;
     menu.CreatePopupMenu();
-    menu.AppendMenu(MF_STRING, IDC_PLAY, trw("Play Now").c_str());
-    menu.AppendMenu(MF_STRING, IDC_ADD,  trw("Add to Playlist").c_str());
+    menu.AppendMenu(MF_STRING, IDC_PLAY, (trw("Play Now") + L"\t" + trw("Enter")).c_str());
+    menu.AppendMenu(MF_STRING, IDC_ADD,  (trw("Add to Playlist") + L"\t" + trw("Shift+Enter")).c_str());
     menu.AppendMenu(MF_STRING, IDC_PLAY_SIMILAR, trw("Instant Mix").c_str());
     if (navidrome::audioMuseSettings().configured()) {
         menu.AppendMenu(MF_STRING, IDC_ALCHEMY, trw("Song Alchemy (AudioMuse-AI)").c_str());

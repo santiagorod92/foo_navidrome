@@ -112,17 +112,35 @@ NBCWrapList(const std::vector<navidrome::BrowserNodePtr> &nodes) {
 
 @interface NavidromeCommitOutlineView : NSOutlineView
 @property (nonatomic, copy) void (^onCommit)(void);
+@property (nonatomic, copy) void (^onAdd)(void);
+@property (nonatomic, copy) void (^onRefresh)(void);
+@property (nonatomic, copy) void (^onFind)(void);
 @end
 
 @implementation NavidromeCommitOutlineView
 - (void)keyDown:(NSEvent *)event {
     NSString *chars = event.charactersIgnoringModifiers;
     unichar c = chars.length ? [chars characterAtIndex:0] : 0;
+    const BOOL shift = (event.modifierFlags & NSEventModifierFlagShift) != 0;
+    if ((c == NSCarriageReturnCharacter || c == NSEnterCharacter) && shift && self.onAdd) {
+        self.onAdd();
+        return;
+    }
     if ((c == NSCarriageReturnCharacter || c == NSEnterCharacter) && self.onCommit) {
         self.onCommit();
         return;
     }
     [super keyDown:event];
+}
+
+- (BOOL)performKeyEquivalent:(NSEvent *)event {
+    const NSEventModifierFlags mods = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
+    if (self.window.firstResponder == self && mods == NSEventModifierFlagCommand) {
+        NSString *chars = event.charactersIgnoringModifiers.lowercaseString;
+        if ([chars isEqualToString:@"r"] && self.onRefresh) { self.onRefresh(); return YES; }
+        if ([chars isEqualToString:@"f"] && self.onFind) { self.onFind(); return YES; }
+    }
+    return [super performKeyEquivalent:event];
 }
 
 - (NSMenu *)menuForEvent:(NSEvent *)event {
@@ -193,6 +211,18 @@ NSNotificationName const NavidromeBrowserSectionsDidChangeNotification =
     NavidromeCommitOutlineView *outline = [[NavidromeCommitOutlineView alloc] init];
     __weak typeof(self) weakSelf = self;
     outline.onCommit = ^{ [weakSelf commitSelectionFromKeyboard]; };
+    outline.onAdd = ^{
+        NavidromeBrowserController *strongSelf = weakSelf;
+        if (strongSelf) [strongSelf addNodesToPlaylist:[strongSelf selectedNodes] play:NO];
+    };
+    outline.onRefresh = ^{
+        NAVIDROME_LOG("UI", "key: Cmd+R refresh");
+        [weakSelf refresh:nil];
+    };
+    outline.onFind = ^{
+        NavidromeBrowserController *strongSelf = weakSelf;
+        if (strongSelf) [strongSelf.view.window makeFirstResponder:strongSelf.searchField];
+    };
     _outlineView = outline;
     _outlineView.dataSource = self;
     _outlineView.delegate   = self;
@@ -206,11 +236,13 @@ NSNotificationName const NavidromeBrowserSectionsDidChangeNotification =
     NSMenu *rowMenu = [[NSMenu alloc] init];
     NSMenuItem *playItem = [rowMenu addItemWithTitle:NDTr("Play Now")
                                               action:@selector(playNow:)
-                                       keyEquivalent:@""];
+                                       keyEquivalent:@"\r"];
+    playItem.keyEquivalentModifierMask = 0;
     playItem.target = self;
     NSMenuItem *addItem = [rowMenu addItemWithTitle:NDTr("Add to Playlist")
                                              action:@selector(addToPlaylist:)
-                                      keyEquivalent:@""];
+                                      keyEquivalent:@"\r"];
+    addItem.keyEquivalentModifierMask = NSEventModifierFlagShift;
     addItem.target = self;
     NSMenuItem *similarItem = [rowMenu addItemWithTitle:NDTr("Instant Mix")
                                                  action:@selector(playSimilarSelection:)

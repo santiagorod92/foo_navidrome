@@ -147,6 +147,7 @@ private:
     LRESULT OnTreeSelChanged(LPNMHDR);
     LRESULT OnTreeDblClick(LPNMHDR);
     LRESULT OnTreeReturn(LPNMHDR);
+    bool    onTreeKeyDown(WPARAM key);
     void    OnContextMenu(CWindow wnd, CPoint point);
     void    OnAdd(UINT, int, HWND);
     void    OnPlay(UINT, int, HWND);

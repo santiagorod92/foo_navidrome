@@ -40,6 +40,7 @@ Everything foo_navidrome does, and the platforms it runs on.
 - Album artwork displayed in Now Playing and playlists (fetched from Navidrome), kept in a disk cache (`<profile>/foo_navidrome-covers`, up to 256 MB, oldest dropped first) so it shows without a request after a restart
 - **The browser remembers where you were**: the row selected last is expanded to and selected again when the browser opens, after a refresh and after clearing a search
 - **A failed expand shows an error row** instead of an empty node; double-click it or press Enter to try again (collapsing and expanding the node retries too)
+- **Keyboard shortcuts** in the browser: Enter plays, Shift+Enter adds to the playlist, F5 / Cmd+R refreshes, Ctrl+F / Cmd+F jumps to the search field; the right-click menu shows them next to Play Now and Add to Playlist
 - Requests to the server reuse one connection and ask for compressed (gzip) responses on Windows too, as they already did on macOS
 - Credentials saved in foobar2000's config (persistent across restarts)
 - Test Connection button to verify server connectivity
