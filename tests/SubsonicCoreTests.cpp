@@ -178,6 +178,29 @@ TEST_CASE(testSubsonicCore) {
 
     {
         FakeTransport tx; FakeSettings cfg; cfg.s = basicSettings();
+        tx.routes.push_back({"reportPlayback.view",
+            R"({"subsonic-response":{"status":"ok"}})"});
+        SubsonicCore core(tx, cfg);
+        std::string err;
+        check(core.reportPlayback("song 1", 42000, "playing", true, err) && err.empty() &&
+              tx.urls.back().find("/rest/reportPlayback.view?") != std::string::npos &&
+              tx.urls.back().find("&mediaId=song%201") != std::string::npos &&
+              tx.urls.back().find("&mediaType=song") != std::string::npos &&
+              tx.urls.back().find("&positionMs=42000") != std::string::npos &&
+              tx.urls.back().find("&state=playing") != std::string::npos &&
+              tx.urls.back().find("&ignoreScrobble=true") != std::string::npos,
+              "reportPlayback sends mediaId/mediaType/positionMs/state and ignoreScrobble when asked");
+        check(core.reportPlayback("s2", 0, "stopped", false, err) &&
+              tx.urls.back().find("&state=stopped") != std::string::npos &&
+              tx.urls.back().find("ignoreScrobble") == std::string::npos,
+              "reportPlayback omits ignoreScrobble when false");
+        const std::size_t before = tx.urls.size();
+        check(!core.reportPlayback("", 0, "playing", true, err) && tx.urls.size() == before,
+              "reportPlayback sends nothing without a media id");
+    }
+
+    {
+        FakeTransport tx; FakeSettings cfg; cfg.s = basicSettings();
         tx.forcedError = { navidrome::ErrorKind::Network, 0, 0, "reset" };
         tx.failTimes = 2;
         SubsonicCore core(tx, cfg);

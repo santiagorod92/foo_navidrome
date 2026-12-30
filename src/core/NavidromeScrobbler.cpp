@@ -87,27 +87,50 @@ void refreshRatingAsync(std::string songId) {
     }).detach();
 }
 
-void scrobbleAsync(std::string songId, bool submission) {
+void submitScrobbleAsync(std::string songId) {
     const std::int64_t playedAtMs = nowMs();
-    std::thread([songId, submission, playedAtMs]() {
-        navidrome::dbg::runGuarded("Scrobble", "scrobbleAsync", [&] {
+    std::thread([songId, playedAtMs]() {
+        navidrome::dbg::runGuarded("Scrobble", "submitScrobbleAsync", [&] {
             auto& core = navidrome::libraryCore();
-            if (submission && !flushScrobbleQueue("submit") && scrobbleQueue().size() > 0) {
+            if (!flushScrobbleQueue("submit") && scrobbleQueue().size() > 0) {
                 queueScrobble(songId, playedAtMs, "older scrobbles still pending");
                 return;
             }
             std::string err;
-            core.scrobble(songId, submission, err);
+            core.scrobble(songId, true, err);
             const navidrome::Error e = core.lastError();
-            NAVIDROME_LOG("Scrobble", std::string(submission ? "submit" : "now-playing") +
-                          " id=" + songId + (e.ok() ? " ok"
+            NAVIDROME_LOG("Scrobble", "submit id=" + songId + (e.ok() ? " ok"
                           : std::string(" FAILED ") + e.kindName() + ": " + e.message));
-            if (submission && e.ok())
+            if (e.ok())
                 refreshTrackFromServer(songId);
-            else if (submission && navidrome::shouldQueueScrobble(e))
+            else if (navidrome::shouldQueueScrobble(e))
                 queueScrobble(songId, playedAtMs, e.kindName());
-            else if (!submission && e.ok())
-                flushScrobbleQueue("now-playing");
+        });
+    }).detach();
+}
+
+void reportNowPlayingAsync(std::string songId, std::int64_t positionMs, const char* state,
+                           bool fallbackToScrobble) {
+    std::thread([songId, positionMs, state, fallbackToScrobble]() {
+        navidrome::dbg::runGuarded("Scrobble", "reportNowPlayingAsync", [&] {
+            auto& core = navidrome::libraryCore();
+            navidrome::ServerInfo info;
+            const bool supported = core.capabilities(info) &&
+                                   info.hasExtension(navidrome::kPlaybackReportExtension);
+            std::string err;
+            if (supported) {
+                core.reportPlayback(songId, positionMs, state, true, err);
+                const navidrome::Error e = core.lastError();
+                NAVIDROME_LOG("Scrobble", std::string("report ") + state + " id=" + songId +
+                              " pos=" + std::to_string(positionMs) + "ms" + (e.ok() ? " ok"
+                              : std::string(" FAILED ") + e.kindName() + ": " + e.message));
+            } else if (fallbackToScrobble) {
+                core.scrobble(songId, false, err);
+                const navidrome::Error e = core.lastError();
+                NAVIDROME_LOG("Scrobble", "now-playing id=" + songId + (e.ok() ? " ok"
+                              : std::string(" FAILED ") + e.kindName() + ": " + e.message));
+                if (e.ok()) flushScrobbleQueue("now-playing");
+            }
         });
     }).detach();
 }
@@ -115,7 +138,8 @@ void scrobbleAsync(std::string songId, bool submission) {
 class navidrome_scrobbler : public play_callback_static {
 public:
     unsigned get_flags() override {
-        return flag_on_playback_new_track | flag_on_playback_time | flag_on_playback_stop;
+        return flag_on_playback_new_track | flag_on_playback_time |
+               flag_on_playback_stop | flag_on_playback_pause;
     }
 
     void on_playback_new_track(metadb_handle_ptr track) override {
@@ -124,19 +148,28 @@ public:
             track.is_empty() ? 0.0 : track->get_length(),
             navidrome::cfg_scrobble.get());
         if (!a.refreshRatingId.empty()) refreshRatingAsync(a.refreshRatingId);
-        if (!a.scrobbleNowId.empty())   scrobbleAsync(a.scrobbleNowId, false);
+        if (!a.scrobbleNowId.empty())   reportNowPlayingAsync(a.scrobbleNowId, 0, "playing", true);
     }
 
     void on_playback_time(double time) override {
         std::string id = m_tracker.onPlaybackTime(time);
-        if (!id.empty()) scrobbleAsync(id, true);
+        if (!id.empty()) submitScrobbleAsync(id);
+        auto r = m_tracker.reportOnTime(time);
+        if (r.send) reportNowPlayingAsync(r.songId, r.positionMs, r.state, false);
     }
 
-    void on_playback_stop(play_control::t_stop_reason) override { m_tracker.onStop(); }
+    void on_playback_stop(play_control::t_stop_reason) override {
+        auto r = m_tracker.reportOnStop();
+        if (r.send) reportNowPlayingAsync(r.songId, r.positionMs, r.state, false);
+        m_tracker.onStop();
+    }
 
     void on_playback_starting(play_control::t_track_command, bool) override {}
     void on_playback_seek(double) override {}
-    void on_playback_pause(bool) override {}
+    void on_playback_pause(bool paused) override {
+        auto r = m_tracker.reportOnPause(paused);
+        if (r.send) reportNowPlayingAsync(r.songId, r.positionMs, r.state, false);
+    }
     void on_playback_edited(metadb_handle_ptr) override {}
     void on_playback_dynamic_info(const file_info&) override {}
     void on_playback_dynamic_info_track(const file_info&) override {}

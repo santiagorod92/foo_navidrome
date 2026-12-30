@@ -1180,6 +1180,18 @@ bool SubsonicCore::scrobble(const std::string& songId, bool submission, std::str
     return !checkResponse(body, outError).isNull();
 }
 
+bool SubsonicCore::reportPlayback(const std::string& songId, std::int64_t positionMs, const char* state,
+                                  bool ignoreScrobble, std::string& outError) {
+    if (songId.empty() || !state) return false;
+    if (positionMs < 0) positionMs = 0;
+    std::string params = "mediaId=" + enc(songId) + "&mediaType=song&positionMs=" +
+                         std::to_string(positionMs) + "&state=" + state;
+    if (ignoreScrobble) params += "&ignoreScrobble=true";
+    std::string body = httpGet(buildURL("reportPlayback.view", params), outError);
+    if (body.empty()) return false;
+    return !checkResponse(body, outError).isNull();
+}
+
 bool SubsonicCore::submitScrobbles(const std::vector<PendingScrobble>& items, std::string& outError) {
     std::string params;
     for (const auto& p : items) {

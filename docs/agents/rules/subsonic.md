@@ -21,7 +21,7 @@ paths:
 
 | Feature | Endpoint(s) | Surfaced as |
 |---|---|---|
-| Scrobbling | `scrobble.view` | `play_callback_static`; `submission=false` on new track, `true` at `min(240s, length/2)`; gated on `cfg_scrobble`. A failed submission is queued and resent later with `time=` (see the `docs/agents/rules/` files) |
+| Scrobbling + playback reporting | `scrobble.view`, `reportPlayback.view` (when the `playbackReport` extension is advertised) | `play_callback_static`, gated on `cfg_scrobble`. Play count: `scrobble.view` `submission=true` at `min(240s, length/2)`, queued and resent with `time=` on failure. Now-playing: `reportPlayback.view` (`state` playing/paused/stopped, `positionMs`, `ignoreScrobble=true`) when the server advertises `playbackReport`, else `scrobble.view` `submission=false` on new track (see the `docs/agents/rules/` files) |
 | Search | `search3.view` | Search field: results grouped under Artists / Albums / Songs (`searchNodes()`) |
 | Server profiles | (none, client-side) | *Preferences › Tools › Navidrome* › **Server:** list + Add…/Remove; one active server |
 | Smart lists | `getAlbumList2.view`, `getStarred2.view` | Category nodes above artist list |

@@ -217,6 +217,36 @@ TEST_CASE(testScrobbleTracker) {
         check(a.scrobbleNowId == "s1", "a fresh track after stop is tracked again");
         check(t.onPlaybackTime(999.0) == "s1", "and can submit again");
     }
+
+    {
+        navidrome::ScrobbleTracker t;
+        t.onNewTrack(ours, len, true);
+        check(!t.reportOnTime(5.0).send, "no periodic report before the 30s interval");
+        auto p = t.reportOnTime(35.0);
+        check(p.send && p.songId == "s1" && p.positionMs == 35000 &&
+              std::string(p.state) == "playing",
+              "a periodic playing report fires past the interval with the position in ms");
+        check(!t.reportOnTime(40.0).send, "no second periodic report inside the next interval");
+        auto pause = t.reportOnPause(true);
+        check(pause.send && std::string(pause.state) == "paused" && pause.positionMs == 40000,
+              "pausing reports the paused state at the last known position");
+        auto resume = t.reportOnPause(false);
+        check(resume.send && std::string(resume.state) == "playing",
+              "resuming reports playing again");
+        auto stop = t.reportOnStop();
+        check(stop.send && std::string(stop.state) == "stopped" && stop.positionMs == 40000,
+              "stopping reports the stopped state at the last known position");
+        t.onStop();
+        check(!t.reportOnTime(99.0).send && !t.reportOnPause(true).send && !t.reportOnStop().send,
+              "no playback reports after onStop");
+    }
+
+    {
+        navidrome::ScrobbleTracker t;
+        t.onNewTrack(ours, len, false);
+        check(!t.reportOnTime(99.0).send && !t.reportOnPause(true).send && !t.reportOnStop().send,
+              "no playback reports at all when scrobbling is off");
+    }
 }
 
 TEST_CASE(testBrokenTrackRegistry) {

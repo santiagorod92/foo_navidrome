@@ -169,17 +169,28 @@ inline std::string effectiveSalt(const std::string& salt) {
 constexpr const char* kAuthRejectedMessage = N_(
     "Navidrome: the server rejected the configured credentials — check Preferences › Tools › Navidrome");
 
+constexpr double kPlaybackReportIntervalSec = 30.0;
+
 struct ScrobbleTracker {
     struct NewTrackActions {
         std::string refreshRatingId;
         std::string scrobbleNowId;
     };
 
+    struct PlaybackReport {
+        bool         send       = false;
+        std::string  songId;
+        std::int64_t positionMs = 0;
+        const char*  state      = "playing";
+    };
+
     NewTrackActions onNewTrack(const std::string& rawUri, double lengthSec,
                                bool scrobbleEnabled) {
         songId_.clear();
-        length_    = 0.0;
-        submitted_ = false;
+        length_        = 0.0;
+        submitted_     = false;
+        lastTimeSec_   = 0.0;
+        lastReportSec_ = 0.0;
 
         NewTrackActions a;
         std::string id = trackIdFromURI(rawUri);
@@ -201,13 +212,46 @@ struct ScrobbleTracker {
 
     void onStop() {
         songId_.clear();
-        submitted_ = false;
+        submitted_     = false;
+        lastTimeSec_   = 0.0;
+        lastReportSec_ = 0.0;
+    }
+
+    PlaybackReport reportOnTime(double timeSec) {
+        lastTimeSec_ = timeSec;
+        PlaybackReport r;
+        if (songId_.empty()) return r;
+        if (timeSec - lastReportSec_ < kPlaybackReportIntervalSec) return r;
+        lastReportSec_ = timeSec;
+        r = { true, songId_, toMs(timeSec), "playing" };
+        return r;
+    }
+
+    PlaybackReport reportOnPause(bool paused) {
+        PlaybackReport r;
+        if (songId_.empty()) return r;
+        if (!paused) lastReportSec_ = lastTimeSec_;
+        r = { true, songId_, toMs(lastTimeSec_), paused ? "paused" : "playing" };
+        return r;
+    }
+
+    PlaybackReport reportOnStop() {
+        PlaybackReport r;
+        if (songId_.empty()) return r;
+        r = { true, songId_, toMs(lastTimeSec_), "stopped" };
+        return r;
     }
 
 private:
+    static std::int64_t toMs(double sec) {
+        return sec <= 0.0 ? 0 : static_cast<std::int64_t>(sec * 1000.0);
+    }
+
     std::string songId_;
-    double      length_    = 0.0;
-    bool        submitted_ = false;
+    double      length_        = 0.0;
+    bool        submitted_     = false;
+    double      lastTimeSec_   = 0.0;
+    double      lastReportSec_ = 0.0;
 };
 
 class BrokenTrackRegistry {
