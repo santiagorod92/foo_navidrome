@@ -1,12 +1,13 @@
 #include "update_core.h"
 #include "../mcp/json.h"
+#define MINIZ_NO_ZLIB_COMPATIBLE_NAMES
 #include "../../third_party/miniz/miniz.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <system_error>
 
 namespace pui::update {
@@ -25,14 +26,11 @@ std::string to_utf8(const fs::path& p) {
 }
 
 bool write_file(const fs::path& p, const std::string& data) {
-#ifdef _WIN32
-    FILE* f = _wfopen(p.c_str(), L"wb");
-#else
-    FILE* f = fopen(p.c_str(), "wb");
-#endif
+    std::ofstream f(p, std::ios::binary | std::ios::trunc);
     if (!f) return false;
-    const bool ok = data.empty() || fwrite(data.data(), 1, data.size(), f) == data.size();
-    return fclose(f) == 0 && ok;
+    f.write(data.data(), static_cast<std::streamsize>(data.size()));
+    f.close();
+    return !f.fail();
 }
 
 bool safe_relative(std::string_view p) {

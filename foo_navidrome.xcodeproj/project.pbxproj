@@ -46,7 +46,7 @@
 		FE0BADD10000000000000002 /* OfflineCache.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADD10000000000000001 /* OfflineCache.cpp */; };
 		FE0BADD20000000000000002 /* I18n.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADD20000000000000001 /* I18n.cpp */; };
 		FE0BADD30000000000000002 /* I18nTable.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BADD30000000000000001 /* I18nTable.cpp */; };
-		FE0BAE130000000000000002 /* miniz.c in Sources */ = {isa = PBXBuildFile; fileRef = FE0BAE130000000000000001 /* miniz.c */; };
+		FE0BAE130000000000000002 /* miniz.c in Sources */ = {isa = PBXBuildFile; fileRef = FE0BAE130000000000000001 /* miniz.c */; settings = {COMPILER_FLAGS = "-w"; }; };
 		FE0BAE120000000000000002 /* json.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BAE120000000000000001 /* json.cpp */; };
 		FE0BAE110000000000000002 /* updater.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BAE110000000000000001 /* updater.cpp */; };
 		FE0BAE100000000000000002 /* update_core.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FE0BAE100000000000000001 /* update_core.cpp */; };

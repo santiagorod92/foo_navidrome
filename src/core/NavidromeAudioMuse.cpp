@@ -406,7 +406,7 @@ constexpr unsigned kItemSmartFade  = 2;
 class navidrome_mix_context_menu : public contextmenu_item_simple {
 public:
     GUID get_parent() override { return navidrome::guids::contextMenuGroup; }
-    unsigned get_num_items() override { return 3; }
+    unsigned get_num_items() override { return kItemSmartFade + 1; }
 
     void get_item_name(unsigned index, pfc::string_base& out) override {
         out = navidrome::tr(index == kItemInstantMix ? "Instant Mix"

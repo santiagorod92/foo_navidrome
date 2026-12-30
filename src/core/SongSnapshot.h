@@ -37,8 +37,9 @@ inline bool readSongSnapshot(const std::string& file, SongSnapshot& out) {
     while (at < bytes.size()) {
         std::string size;
         if (!line(size) || size.empty() || size.find_first_not_of("0123456789") != std::string::npos) return false;
-        const std::size_t n = std::strtoull(size.c_str(), nullptr, 10);
-        if (n > bytes.size() - at) return false;
+        const unsigned long long len = std::strtoull(size.c_str(), nullptr, 10);
+        if (len > bytes.size() - at) return false;
+        const std::size_t n = static_cast<std::size_t>(len);
         s.pages.push_back(bytes.substr(at, n));
         at += n;
     }

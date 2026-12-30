@@ -45,7 +45,10 @@ navidrome::LibraryIndex& index() {
 
 std::string resolveTrackPath(const std::string& path) { return index().trackURI(path); }
 
-[[maybe_unused]] const bool g_resolverInstalled = (navidrome::trackPathResolver() = &resolveTrackPath, true);
+[[maybe_unused]] const bool g_resolverInstalled = [] {
+    navidrome::trackPathResolver() = &resolveTrackPath;
+    return true;
+}();
 
 void rebuildRoot(const std::string& root, abort_callback& abort) {
     if (!navidrome::libraryCore().isConfigured()) {
