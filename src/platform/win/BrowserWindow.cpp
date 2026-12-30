@@ -4,6 +4,7 @@
 #include "SubsonicClientWin.h"
 #include "../../core/CoreBrowserClient.h"
 #include "../../core/NavidromeBrowserEnqueue.h"
+#include "../../core/NavidromeSdkGlue.h"
 #include "../../core/NavidromeAudioMuse.h"
 #include "../../core/NavidromeLastFm.h"
 #include "WinUi.h"
@@ -15,6 +16,7 @@
 #include <SDK/playable_location.h>
 #include <SDK/playback_control.h>
 #include <SDK/cfg_var.h>
+#include <SDK/ole_interaction.h>
 #include <commctrl.h>
 #include <shlobj.h>
 #include <algorithm>
@@ -917,6 +919,93 @@ void BrowserWindow::OnRandomMix(UINT, int, HWND) {
             enqueueNodes(std::move(nodes), true);
         });
     }).detach();
+}
+
+namespace {
+
+class TreeDropSource : public IDropSource {
+public:
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+        if (riid == IID_IUnknown || riid == IID_IDropSource) {
+            *ppv = static_cast<IDropSource*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return static_cast<ULONG>(InterlockedIncrement(&m_refs)); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const LONG left = InterlockedDecrement(&m_refs);
+        if (left == 0) delete this;
+        return static_cast<ULONG>(left);
+    }
+    HRESULT STDMETHODCALLTYPE QueryContinueDrag(BOOL escape, DWORD keys) override {
+        if (escape) return DRAGDROP_S_CANCEL;
+        if (!(keys & MK_LBUTTON)) return DRAGDROP_S_DROP;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GiveFeedback(DWORD) override { return DRAGDROP_S_USEDEFAULTCURSORS; }
+
+private:
+    LONG m_refs = 1;
+};
+
+struct DragPayload {
+    std::vector<std::shared_ptr<NavidromeNode>> songs;
+    std::string error;
+};
+
+}
+
+LRESULT BrowserWindow::OnTreeBeginDrag(LPNMHDR pnmh) {
+    auto* pnm = reinterpret_cast<LPNMTREEVIEW>(pnmh);
+    std::vector<std::shared_ptr<NavidromeNode>> nodes;
+    if (isSelected(pnm->itemNew.hItem)) {
+        nodes = selectedNodes();
+    } else if (auto n = nodeForItem(pnm->itemNew.hItem)) {
+        m_tree.SelectItem(pnm->itemNew.hItem);
+        nodes = { n };
+    }
+    nodes.erase(std::remove_if(nodes.begin(), nodes.end(), [](const auto& n) {
+        return !n || !navidrome::browserNodeRestorable(n->type);
+    }), nodes.end());
+    if (nodes.empty()) return 0;
+    NAVIDROME_LOG("UI", "drag: resolving " + std::to_string(nodes.size()) + " node(s)");
+    setStatus(tr("Loading tracks…"));
+    std::thread([this, nodes]() {
+        auto* payload = new DragPayload{};
+        payload->songs = navidrome::collectSelectionSongs(browserClient(), nodes, &payload->error);
+        if (!PostMessage(WM_NAVIDROME_DRAG, reinterpret_cast<WPARAM>(payload), 0)) delete payload;
+    }).detach();
+    return 0;
+}
+
+LRESULT BrowserWindow::OnNavidromeDrag(UINT, WPARAM wParam, LPARAM, BOOL&) {
+    std::unique_ptr<DragPayload> payload(reinterpret_cast<DragPayload*>(wParam));
+    if (payload->songs.empty()) {
+        if (!payload->error.empty()) NAVIDROME_WARN("UI", "drag: " + payload->error);
+        setStatus(payload->error.empty() ? tr("No tracks found") : trf("Error: {0}", { payload->error }));
+        return 0;
+    }
+    if (!(::GetAsyncKeyState(VK_LBUTTON) & 0x8000)) {
+        NAVIDROME_LOG("UI", "drag: tracks arrived after the button was released");
+        setStatus(tr("The tracks weren't ready when you let go: drag again."));
+        return 0;
+    }
+    const metadb_handle_list tracks = navidrome::makeTrackHandles(
+        payload->songs, [this](const std::string& id) { return radioStationURL(id); });
+    if (tracks.get_count() == 0) { setStatus(tr("No tracks found")); return 0; }
+    pfc::com_ptr_t<IDataObject> data = ole_interaction::get()->create_dataobject(tracks);
+    auto* source = new TreeDropSource();
+    DWORD effect = DROPEFFECT_NONE;
+    setStatus(trf("Dragging {0} track(s)", { std::to_string(tracks.get_count()) }));
+    const HRESULT hr = ::DoDragDrop(data.get_ptr(), source, DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK, &effect);
+    source->Release();
+    NAVIDROME_LOG("UI", "drag: " + std::to_string(tracks.get_count()) + " track(s), " +
+                            (hr == DRAGDROP_S_DROP ? "dropped" : "cancelled") + " (effect " + std::to_string(effect) + ")");
+    setStatus(hr == DRAGDROP_S_DROP ? trf("Added {0} tracks", { std::to_string(tracks.get_count()) }) : std::string());
+    return 0;
 }
 
 LRESULT BrowserWindow::OnTreeReturn(LPNMHDR) {

@@ -16,6 +16,7 @@
 #define WM_NAVIDROME_PLAYLISTS (WM_USER + 103)
 #define WM_NAVIDROME_RADIO (WM_USER + 104)
 #define WM_NAVIDROME_SEARCH (WM_USER + 105)
+#define WM_NAVIDROME_DRAG (WM_USER + 106)
 
 using NavidromeNode = navidrome::BrowserNode;
 
@@ -52,11 +53,13 @@ public:
         MESSAGE_HANDLER(WM_NAVIDROME_PLAYLISTS, OnNavidromePlaylists)
         MESSAGE_HANDLER(WM_NAVIDROME_RADIO,      OnNavidromeRadio)
         MESSAGE_HANDLER(WM_NAVIDROME_SEARCH,     OnNavidromeSearch)
+        MESSAGE_HANDLER(WM_NAVIDROME_DRAG,       OnNavidromeDrag)
         MSG_WM_TIMER(OnTimer)
         NOTIFY_CODE_HANDLER_EX(TVN_ITEMEXPANDING, OnTreeExpanding)
         NOTIFY_CODE_HANDLER_EX(TVN_SELCHANGED,    OnTreeSelChanged)
         NOTIFY_CODE_HANDLER_EX(NM_DBLCLK,        OnTreeDblClick)
         NOTIFY_CODE_HANDLER_EX(NM_RETURN,        OnTreeReturn)
+        NOTIFY_CODE_HANDLER_EX(TVN_BEGINDRAG,    OnTreeBeginDrag)
         MSG_WM_CONTEXTMENU(OnContextMenu)
         MSG_WM_ERASEBKGND(OnEraseBkgnd)
         MSG_WM_CTLCOLOREDIT(OnCtlColorEdit)
@@ -142,6 +145,8 @@ private:
     LRESULT OnNavidromePlaylists(UINT, WPARAM, LPARAM, BOOL&);
     LRESULT OnNavidromeRadio(UINT, WPARAM, LPARAM, BOOL&);
     LRESULT OnNavidromeSearch(UINT, WPARAM, LPARAM, BOOL&);
+    LRESULT OnNavidromeDrag(UINT, WPARAM, LPARAM, BOOL&);
+    LRESULT OnTreeBeginDrag(LPNMHDR);
     void    OnTimer(UINT_PTR id);
     LRESULT OnTreeExpanding(LPNMHDR);
     LRESULT OnTreeSelChanged(LPNMHDR);

@@ -80,6 +80,26 @@ TEST_CASE(testBrowserPathRestore) {
           "loading and error rows are never saved");
 }
 
+TEST_CASE(testTrackDragLines) {
+    navidrome::Song a;
+    a.id = "s1";
+    a.title = "One";
+    navidrome::Song b;
+    b.id = "s2";
+    b.title = "Two";
+    auto radio = std::make_shared<navidrome::BrowserNode>();
+    radio->type = navidrome::BrowserNode::Radio;
+    radio->id = "r1";
+    const std::string lines = navidrome::trackDragLines(
+        { navidrome::makeSongNode(a), radio, navidrome::makeSongNode(b) });
+    const auto nl = lines.find('\n');
+    check(nl != std::string::npos && lines.find('\n', nl + 1) == std::string::npos,
+          "one line per song, radio stations left out");
+    check(lines.rfind("0\tnavidrome://track/s1", 0) == 0, "each line is subsong, tab, track URI");
+    check(lines.find("0\tnavidrome://track/s2", nl) == nl + 1, "songs keep their order");
+    check(navidrome::trackDragLines({}).empty(), "nothing selected, nothing written");
+}
+
 TEST_CASE(testChildLoadRetry) {
     using navidrome::BrowserNode;
     auto album = std::make_shared<BrowserNode>();

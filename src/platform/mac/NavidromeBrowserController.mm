@@ -1,6 +1,7 @@
 #import "NavidromeBrowserController+Private.h"
 #import "MacI18n.h"
 #import "MacSubsonicBrowserClient.h"
+#import <objc/runtime.h>
 #include "../../core/SubsonicTypes.h"
 #include "../../core/NavidromeBrowserModel.h"
 #include "../../core/NavidromeBrowserEnqueue.h"
@@ -18,6 +19,39 @@ navidrome::IBrowserClient& NBCBrowserClient() {
     static std::unique_ptr<navidrome::IBrowserClient> inst = navidrome::makeMacBrowserClient();
     return *inst;
 }
+
+@interface NavidromeTrackDragProvider : NSObject <NSPasteboardItemDataProvider>
+@property (nonatomic, copy) NSArray<NavidromeNode *> *nodes;
+@property (nonatomic, weak) NavidromeBrowserController *browser;
+@end
+
+@implementation NavidromeTrackDragProvider {
+    NSArray<NavidromeNode *> *_songs;
+}
+
+- (NSArray<NavidromeNode *> *)resolvedSongs {
+    if (_songs) return _songs;
+    NSError *err = nil;
+    _songs = [self.browser collectSelectionSongs:self.nodes error:&err] ?: @[];
+    if (err) NAVIDROME_WARN("UI", "drag: " + NBCStr(err.localizedDescription));
+    NAVIDROME_LOG("UI", "drag: " + std::to_string(self.nodes.count) + " node(s) -> " +
+                            std::to_string(_songs.count) + " track(s)");
+    return _songs;
+}
+
+- (void)pasteboard:(NSPasteboard *)pasteboard item:(NSPasteboardItem *)item provideDataForType:(NSPasteboardType)type {
+    std::vector<navidrome::BrowserNodePtr> core;
+    for (NavidromeNode *n in [self resolvedSongs])
+        core.push_back(std::make_shared<navidrome::BrowserNode>([n coreNode]));
+    if ([type isEqualToString:NSPasteboardTypeURL]) {
+        if (core.size() != 1) return;
+        const std::string uri = navidrome::buildTrackURI(navidrome::trackURIFromNode(*core.front()));
+        [item setString:@(uri.c_str()) forType:NSPasteboardTypeURL];
+        return;
+    }
+    [item setString:@(navidrome::trackDragLines(core).c_str()) forType:type];
+}
+@end
 
 @implementation NavidromeNode
 
@@ -232,6 +266,7 @@ NSNotificationName const NavidromeBrowserSectionsDidChangeNotification =
     _outlineView.autoresizesOutlineColumn = NO;
     _outlineView.target = self;
     _outlineView.doubleAction = @selector(doubleClicked:);
+    [_outlineView setDraggingSourceOperationMask:NSDragOperationCopy forLocal:NO];
 
     NSMenu *rowMenu = [[NSMenu alloc] init];
     NSMenuItem *playItem = [rowMenu addItemWithTitle:NDTr("Play Now")
@@ -1060,6 +1095,24 @@ static std::string NBCNodeKey(NavidromeNode *n) {
         keys.insert(keys.begin(), NBCNodeKey(n));
     }
     navidrome::cfg_browser_last_path.set(navidrome::joinBrowserPath(keys).c_str());
+}
+
+- (id<NSPasteboardWriting>)outlineView:(NSOutlineView *)ov pasteboardWriterForItem:(id)item {
+    NavidromeNode *node = item;
+    if (!navidrome::browserNodeRestorable((int)node.type)) return nil;
+    NSArray<NavidromeNode *> *nodes = [ov isRowSelected:[ov rowForItem:node]] ? [self selectedNodes] : @[ node ];
+    if (nodes.firstObject != node) return nil;
+    NavidromeTrackDragProvider *provider = [NavidromeTrackDragProvider new];
+    provider.nodes = nodes;
+    provider.browser = self;
+    NSPasteboardItem *pbItem = [NSPasteboardItem new];
+    NSMutableArray<NSPasteboardType> *types = [NSMutableArray arrayWithObject:@(navidrome::kTrackDragPasteboardType)];
+    if (nodes.count == 1 && node.type == NavidromeNodeTypeSong) [types addObject:NSPasteboardTypeURL];
+    [pbItem setDataProvider:provider forTypes:types];
+    objc_setAssociatedObject(pbItem, @selector(outlineView:pasteboardWriterForItem:), provider,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NAVIDROME_LOG("UI", "drag: started with " + std::to_string(nodes.count) + " node(s)");
+    return pbItem;
 }
 
 - (void)outlineViewItemDidCollapse:(NSNotification *)notification {

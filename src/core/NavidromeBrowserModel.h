@@ -294,6 +294,20 @@ private:
     std::size_t m_depth = 0;
 };
 
+constexpr const char* kTrackDragPasteboardType = "com.santiagorod92.foo-js-panel.tracks";
+
+inline std::string trackDragLines(const std::vector<BrowserNodePtr>& songs) {
+    std::string out;
+    for (const auto& n : songs) {
+        if (!n || n->type != BrowserNode::Song) continue;
+        const std::string uri = buildTrackURI(trackURIFromNode(*n));
+        if (uri.empty()) continue;
+        if (!out.empty()) out += '\n';
+        out += "0\t" + uri;
+    }
+    return out;
+}
+
 inline BrowserNodePtr childLoadErrorNode(const std::string& error) {
     return errorNode(trf("Error: {0}. Double-click or press Enter to retry.", { error }));
 }

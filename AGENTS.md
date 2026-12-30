@@ -74,6 +74,12 @@ installed.
   foo_ui_panels' `lyrics_panel` and foo_js_panel's `navidrome.GetLyricsAsync` (vendored copies:
   `foo_ui_panels/src/core/navidrome_lyrics_api.h`, `foo_js_panel/src/core/navidrome_lyrics_api.h`, identical).
 
+- **JS Panel's tracks pasteboard type** (macOS drag and drop, not a service: `navidrome::kTrackDragPasteboardType`
+  = `com.santiagorod92.foo-js-panel.tracks`, one `0\t<uri>` line per track from `trackDragLines()`, both in
+  `NavidromeBrowserModel.h`) — the Navidrome Browser's drag source writes it so a JS Panel playlist takes the
+  dragged tracks. The type and line format are foo_js_panel's (its macOS drop target); a change there lands here in
+  the same round.
+
 - **`js_panel_notify_api`** (not this repo's: foo_js_panel's `src/core/js_panel_api.h`, vendored in
   foo_ui_panels) — Panels UI skins → JS Panel scripts (`JSPANEL:` actions, skin variable changes).
   Listed here so the cross-component list stays complete; see Shared conventions › Hosting.
