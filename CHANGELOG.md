@@ -1,3 +1,25 @@
+## [1.53.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.52.0...v1.53.0) (2026-12-30)
+
+### Added
+- **browser:** drag songs, albums, artists or a whole selection from the Navidrome Browser onto a
+  playlist. On Windows it works with any foobar2000 playlist; on macOS with a
+  [JS Panel](https://github.com/santiagorod92/foo_js_panel) playlist, or a single song as a URL
+  (foobar2000 for Mac's own playlist doesn't take tracks dragged from a component).
+- **browser:** the browser remembers where you were: the row you selected last is expanded to and
+  selected again when the browser opens, after **Refresh** and after clearing a search.
+- **browser:** keyboard shortcuts: Enter plays, Shift+Enter adds to the playlist, F5 (Cmd+R on macOS)
+  refreshes and Ctrl+F (Cmd+F) jumps to the search field. The right-click menu shows them next to
+  **Play Now** and **Add to Playlist**.
+
+### Changed
+- **browser:** when an album, artist or list can't be loaded, the tree shows an error row with the
+  reason instead of an empty node; double-click it or press Enter to try again (collapsing and
+  expanding the node retries too).
+- **art:** cover art is kept in a disk cache (`foo_navidrome-covers` in the foobar2000 profile, up to
+  256 MB, oldest dropped first), so after a restart it shows without asking the server again.
+- **windows:** requests to the server reuse one connection and ask for compressed responses (gzip,
+  HTTP/2 where Windows has it), as macOS already did: browsing is quicker on a remote server.
+
 ## [1.52.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.51.3...v1.52.0) (2026-12-29)
 
 ### Highlights
