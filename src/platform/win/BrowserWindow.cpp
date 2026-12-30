@@ -7,6 +7,7 @@
 #include "../../core/NavidromeSdkGlue.h"
 #include "../../core/NavidromeAudioMuse.h"
 #include "../../core/NavidromeLastFm.h"
+#include "../../core/NavidromeOfflineCache.h"
 #include "WinUi.h"
 #include "BrowserPrompts.h"
 #include <uxtheme.h>
@@ -323,7 +324,9 @@ using navidrome::syncBrowserNodesToPlaylists;
 std::vector<std::shared_ptr<NavidromeNode>>
 BrowserWindow::fetchChildren(const std::shared_ptr<NavidromeNode>& node,
                              std::string& outError) {
-    return navidrome::fetchChildren(browserClient(), *node, outError);
+    auto nodes = navidrome::fetchChildren(browserClient(), *node, outError);
+    navidrome::markOfflineAvailability(nodes);
+    return nodes;
 }
 
 LRESULT BrowserWindow::OnNavidromeLoaded(UINT, WPARAM wParam, LPARAM, BOOL&) {

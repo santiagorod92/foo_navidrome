@@ -7,6 +7,7 @@
 #include "../../core/NavidromeBrowserEnqueue.h"
 #include "../../core/NavidromeAudioMuse.h"
 #include "../../core/NavidromeLastFm.h"
+#include "../../core/NavidromeOfflineCache.h"
 #include "../../core/NavidromeDebugLog.h"
 #include "../../core/NavidromeSettings.h"
 #include "../../core/NavidromeLibraryPlatform.h"
@@ -530,6 +531,7 @@ NSNotificationName const NavidromeBrowserSectionsDidChangeNotification =
     std::string err;
     navidrome::BrowserNode core = [node coreNode];
     auto kids = navidrome::fetchChildren(NBCBrowserClient(), core, err);
+    navidrome::markOfflineAvailability(kids);
     if (!err.empty()) {
         if (outError)
             *outError = [NSError errorWithDomain:@"Navidrome"
@@ -610,6 +612,7 @@ NSNotificationName const NavidromeBrowserSectionsDidChangeNotification =
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
         std::string err;
         auto nodes = navidrome::searchNodes(NBCBrowserClient(), queryUtf8, err);
+        navidrome::markOfflineAvailability(nodes);
         navidrome::syncBrowserNodesToPlaylists(nodes);
         dispatch_async(dispatch_get_main_queue(), ^{
             if (generation != self->_searchGeneration) return;

@@ -60,6 +60,7 @@ struct BrowserNode {
     double       clipStart  = 0.0;
     double       clipEnd    = 0.0;
     bool         smartFade  = false;
+    bool         offline    = false;
     std::string  infoText;
     TrackTags    tags;
     PlayStats    plays;
@@ -515,6 +516,8 @@ inline NodeDisplay nodeDisplay(const BrowserNode& n) {
     d.name = n.displayName;
     if (n.type == BrowserNode::Song && n.track > 0)
         d.name = std::to_string(n.track) + ". " + d.name;
+    if (n.offline && n.type == BrowserNode::Song)
+        d.name = "⤓ " + d.name;
     if (n.starred && n.type != BrowserNode::Category)
         d.name = "★ " + d.name;
 

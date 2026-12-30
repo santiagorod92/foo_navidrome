@@ -305,6 +305,15 @@ TEST_CASE(testBrowserModel) {
     check(navidrome::singleColumnLabel(*pn, nullptr) == "Plain",
           "singleColumnLabel adds nothing when there are no markers");
 
+    pn->offline = true;
+    check(navidrome::nodeDisplay(*pn).name == "\xE2\xA4\x93 Plain",
+          "an offline song row is prefixed with the offline-copy glyph");
+    navidrome::Album offlineAlbum; offlineAlbum.id = "al1"; offlineAlbum.name = "Al";
+    auto offlineAlbumNode = navidrome::makeAlbumNode(offlineAlbum);
+    offlineAlbumNode->offline = true;
+    check(navidrome::nodeDisplay(*offlineAlbumNode).name == "Al",
+          "the offline glyph is only applied to song rows, not albums");
+
     navidrome::PodcastEpisode pendingEp;
     pendingEp.id = "ep1"; pendingEp.streamId = "s10"; pendingEp.title = "Pending";
     pendingEp.status = "downloading";

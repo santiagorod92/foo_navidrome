@@ -22,4 +22,6 @@ void removeOfflineCopies(const std::vector<std::string>& ids);
 void makeNodesAvailableOffline(const std::vector<BrowserNodePtr>& songs);
 void removeNodesOfflineCopies(const std::vector<BrowserNodePtr>& songs);
 
+void markOfflineAvailability(std::vector<BrowserNodePtr>& nodes);
+
 }

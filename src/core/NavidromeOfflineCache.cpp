@@ -313,6 +313,19 @@ std::string navidrome::offlineCachedPath(const TrackURI& track) {
     return offlineStore().find(track.id, suffixes);
 }
 
+void navidrome::markOfflineAvailability(std::vector<BrowserNodePtr>& nodes) {
+    const auto& store = offlineStore();
+    for (auto& n : nodes) {
+        if (!n) continue;
+        if (n->type == BrowserNode::Song && !n->id.empty() && !n->suffix.empty()) {
+            const std::string streamed = streamSuffix(n->suffix);
+            n->offline = store.has(offline::Slot::Pinned, n->id, n->suffix) ||
+                         store.has(offline::Slot::Prefetch, n->id, streamed);
+        }
+        if (!n->children.empty()) markOfflineAvailability(n->children);
+    }
+}
+
 void navidrome::makeAvailableOffline(std::vector<offline::Item> items) {
     if (!libraryCore().isConfigured()) {
         reportError(tr("Make Available Offline"),

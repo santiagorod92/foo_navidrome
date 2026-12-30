@@ -627,6 +627,7 @@ void BrowserWindow::OnTimer(UINT_PTR id) {
     std::thread([this, query, generation]() {
         auto* payload = new LoadedPayload{};
         payload->nodes      = navidrome::searchNodes(navidrome::libraryClient(), query, payload->error);
+        navidrome::markOfflineAvailability(payload->nodes);
         payload->generation = generation;
         syncBrowserNodesToPlaylists(payload->nodes);
         if (!PostMessage(WM_NAVIDROME_SEARCH, reinterpret_cast<WPARAM>(payload), 0))
