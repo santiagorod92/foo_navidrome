@@ -299,6 +299,7 @@ TEST_CASE(testRunLibraryScan) {
     }
     check(navidrome::scanProgressText(7) == "Scanning… 7 processed", "scan progress text");
     check(navidrome::scanCompleteText(9) == "Scan complete — 9 items", "scan complete text");
+    check(navidrome::prefsVersionLine("1.2.3") == "Version: 1.2.3", "preferences version line");
     check(navidrome::scanFailedText("") == "Scan failed: unknown error", "scan failure without a message");
 }
 

@@ -94,6 +94,10 @@ inline std::string scanFailedText(const std::string& error) {
 }
 
 constexpr const char* kPrefsAuthorLine = N_("Author: Santiago Rodriguez");
+inline std::string prefsVersionLine(const std::string& version) {
+    return trf("Version: {0}", { version });
+}
+
 constexpr const char* kSourceCodeUrl   = "https://github.com/santiagorod92/foo_navidrome";
 
 inline std::string effectiveStreamSuffix(const std::string& format,

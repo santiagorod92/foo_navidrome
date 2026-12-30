@@ -260,8 +260,8 @@ public:
         const UiScale s(*this);
         const int lineH = lineHeight(*this, uiFont(*this));
         const int pad = s(8);
-        const int creditY = (std::max)(m_minCreditY, static_cast<int>(sz.cy) - pad - 2 * lineH);
-        m_contentH = creditY + 2 * lineH + pad;
+        const int creditY = (std::max)(m_minCreditY, static_cast<int>(sz.cy) - pad - 3 * lineH);
+        m_contentH = creditY + 3 * lineH + pad;
         scrollTo(m_scrollY);
         int y = creditY - m_scrollY;
         for (HWND h : m_credit) {
@@ -354,7 +354,7 @@ public:
     LRESULT OnCtlColorStatic(UINT msg, WPARAM wp, LPARAM lp) {
         LRESULT brush = DefWindowProc(msg, wp, lp);
         const HWND ctrl = reinterpret_cast<HWND>(lp);
-        if (ctrl == m_credit[0] || ctrl == m_credit[1])
+        if (std::find(std::begin(m_credit), std::end(m_credit), ctrl) != std::end(m_credit))
             ::SetTextColor(reinterpret_cast<HDC>(wp), ::GetSysColor(COLOR_GRAYTEXT));
         return brush;
     }
@@ -564,7 +564,8 @@ private:
         }
 
         m_credit[0] = make(L"STATIC", trw(navidrome::kPrefsAuthorLine).c_str(), SS_LEFT|SS_NOPREFIX);
-        m_credit[1] = make(L"STATIC", pfc::stringcvt::string_wide_from_utf8(navidrome::kSourceCodeUrl), SS_LEFT|SS_NOPREFIX);
+        m_credit[1] = make(L"STATIC", u8ToWide(navidrome::prefsVersionLine(navidrome::componentVersion())).c_str(), SS_LEFT|SS_NOPREFIX);
+        m_credit[2] = make(L"STATIC", pfc::stringcvt::string_wide_from_utf8(navidrome::kSourceCodeUrl), SS_LEFT|SS_NOPREFIX);
         m_minCreditY = y + step + s(4);
 
         loadSettings();
@@ -827,7 +828,7 @@ private:
     }
 
     CComboBox m_format, m_bitrate, m_language, m_profile, m_translation, m_libraryPath;
-    HWND m_credit[2] = {};
+    HWND m_credit[3] = {};
     CFont m_sectionFont;
     int  m_minCreditY = 0;
     int  m_contentH = 0;

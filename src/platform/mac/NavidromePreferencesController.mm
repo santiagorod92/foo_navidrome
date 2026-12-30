@@ -424,7 +424,8 @@ static NavidromeHeadersEditor *gHeadersEditor = nil;
     [root addSubview:_statusLabel];
 
     NSTextField *creditLabel = [NSTextField labelWithString:
-        [NSString stringWithFormat:@"%@\n%s", NDTr(navidrome::kPrefsAuthorLine), navidrome::kSourceCodeUrl]];
+        [NSString stringWithFormat:@"%@\n%s\n%s", NDTr(navidrome::kPrefsAuthorLine),
+            navidrome::prefsVersionLine(navidrome::componentVersion()).c_str(), navidrome::kSourceCodeUrl]];
     creditLabel.translatesAutoresizingMaskIntoConstraints = NO;
     creditLabel.textColor = [NSColor tertiaryLabelColor];
     creditLabel.font = [NSFont systemFontOfSize:10];

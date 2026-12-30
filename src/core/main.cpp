@@ -182,9 +182,11 @@ void navidrome::warnAuthRejectedOnce() {
     std::call_once(once, [] { console::print(tr(kAuthRejectedMessage)); });
 }
 
+const char* navidrome::componentVersion() { return COMPONENT_VERSION; }
+
 std::string navidrome::collectDiagnostics() {
     DiagnosticsInfo d;
-    d.componentVersion = COMPONENT_VERSION;
+    d.componentVersion = componentVersion();
     d.foobarVersion    = core_version_info::g_get_version_string();
     d.platform         = platformName();
     d.osVersion        = osVersion();

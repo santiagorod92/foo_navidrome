@@ -69,6 +69,7 @@ inline std::string redactHost(std::string text, const std::string& host) {
     return text;
 }
 
+const char* componentVersion();
 std::string collectDiagnostics();
 void warnAuthRejectedOnce();
 std::string componentLogPath();

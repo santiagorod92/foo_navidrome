@@ -1,3 +1,9 @@
+## [1.54.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.53.0...v1.54.0) (2026-12-30)
+
+### Added
+- Preferences › Tools › Navidrome shows the installed version (`Version: X.Y.Z`) under the author line, above
+  the GitHub link, on Windows and macOS.
+
 ## [1.53.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.52.0...v1.53.0) (2026-12-30)
 
 ### Added
