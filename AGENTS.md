@@ -254,6 +254,9 @@ anything repo-specific stays in the repo's own sections.
   local-only script or tool is added to that list in the same change. Anything CI builds, tests or packages with stays off
   it. A release-worthy commit that only touches ignored paths doesn't release; dispatch the
   workflow by hand.
+- **CI tests:** unit tests run on PRs and manual dispatch, not on pushes to `main` (foo_navidrome:
+  `tests.yml`, since its release workflow is push-only). Run `make test` (foo_navidrome: `make
+  mac-test`) before pushing to `main`.
 
 ### Code style and working rules
 - **Cross-platform:** every feature or fix lands on Windows and macOS. Logic goes in shared,

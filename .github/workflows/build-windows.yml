@@ -159,7 +159,7 @@ jobs:
           Write-Host "built $env:PLATFORM -> dist\foo_navidrome.dll"
 
       - name: Build and run MediaEnrichmentLogic unit tests
-        if: matrix.platform == 'x64'
+        if: matrix.platform == 'x64' && github.event_name != 'push'
         shell: pwsh
         working-directory: foobar2000/foo_navidrome
         run: |

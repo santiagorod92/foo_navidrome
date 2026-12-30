@@ -154,6 +154,7 @@ jobs:
           rm -rf _sdk-staging
 
       - name: Build and run logic unit tests (native macOS)
+        if: github.event_name != 'push'
         working-directory: foobar2000/foo_navidrome
         run: make mac-test
 
