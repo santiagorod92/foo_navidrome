@@ -38,6 +38,7 @@ Everything foo_navidrome does, and the platforms it runs on.
 - Live search across artists, albums and songs — results update as you type (debounced, no per-keystroke server hammering), grouped under **Artists**, **Albums** and **Songs**: an artist or album found there expands like it does in the tree, and Play Now / Add to Playlist on a group queues everything in it. Clear it with the **×** beside the field or **Esc** to get the full tree back
 - **Rescan** button (*Rescan Navidrome Library* section of Preferences › Tools › Navidrome) — triggers a server-side scan and shows live progress, for when files were added/removed server-side and you don't want to wait for Navidrome's own scan schedule
 - Album artwork displayed in Now Playing and playlists (fetched from Navidrome), kept in a disk cache (`<profile>/foo_navidrome-covers`, up to 256 MB, oldest dropped first) so it shows without a request after a restart
+- **The browser remembers where you were**: the row selected last is expanded to and selected again when the browser opens, after a refresh and after clearing a search
 - **A failed expand shows an error row** instead of an empty node; double-click it or press Enter to try again (collapsing and expanding the node retries too)
 - Requests to the server reuse one connection and ask for compressed (gzip) responses on Windows too, as they already did on macOS
 - Credentials saved in foobar2000's config (persistent across restarts)

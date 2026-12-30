@@ -183,6 +183,9 @@ private:
     void    loadChildren(const std::shared_ptr<NavidromeNode>& node);
     bool    retryFailedLoad(HTREEITEM hItem);
     void    deleteChildItems(HTREEITEM hParent);
+    void    startPathRestore();
+    void    continuePathRestore(HTREEITEM hParent);
+    void    savePath(HTREEITEM hItem);
     void    populateSearchResults(LoadedPayload* payload);
     void    restoreBrowseTree();
     void    clearTree();
@@ -259,6 +262,9 @@ private:
 
     HTREEITEM     m_selAnchor = nullptr;
     bool          m_treeRebuilding = false;
+    navidrome::BrowserPathRestore m_restore;
+    NavidromeNode* m_restoreWaiting = nullptr;
+    bool          m_restoringSelection = false;
 
     bool          m_embedded = false;
     static std::vector<BrowserWindow*> s_open;

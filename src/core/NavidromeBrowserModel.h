@@ -241,6 +241,59 @@ inline BrowserNodePtr errorNode(const std::string& msg) {
     return n;
 }
 
+inline std::string browserNodeKey(int type, int category, const std::string& id) {
+    return std::to_string(type) + "." + (type == BrowserNode::Category ? std::to_string(category) : std::string()) +
+           "." + id;
+}
+
+inline std::string browserNodeKey(const BrowserNode& n) {
+    return browserNodeKey(n.type, n.category, n.id);
+}
+
+inline bool browserNodeRestorable(int type) {
+    return type != BrowserNode::Loading && type != BrowserNode::Error;
+}
+
+inline std::string joinBrowserPath(const std::vector<std::string>& keys) {
+    std::string out;
+    for (const auto& k : keys) {
+        if (!out.empty()) out += '/';
+        out += percentEncode(k);
+    }
+    return out;
+}
+
+inline std::vector<std::string> splitBrowserPath(const std::string& path) {
+    std::vector<std::string> out;
+    std::size_t start = 0;
+    while (start < path.size()) {
+        std::size_t end = path.find('/', start);
+        if (end == std::string::npos) end = path.size();
+        if (end > start) out.push_back(percentDecode(path.substr(start, end - start)));
+        start = end + 1;
+    }
+    return out;
+}
+
+class BrowserPathRestore {
+public:
+    void start(const std::string& savedPath) {
+        m_keys = splitBrowserPath(savedPath);
+        m_depth = 0;
+    }
+    void cancel() { m_keys.clear(); m_depth = 0; }
+    bool active() const { return m_depth < m_keys.size(); }
+    const std::string& nextKey() const { return m_keys[m_depth]; }
+    bool advance() {
+        ++m_depth;
+        return !active();
+    }
+
+private:
+    std::vector<std::string> m_keys;
+    std::size_t m_depth = 0;
+};
+
 inline BrowserNodePtr childLoadErrorNode(const std::string& error) {
     return errorNode(trf("Error: {0}. Double-click or press Enter to retry.", { error }));
 }

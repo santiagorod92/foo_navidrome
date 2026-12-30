@@ -39,6 +39,47 @@ TEST_CASE(testHiddenCategories) {
           "buildCategoryNodes drops hidden kinds and keeps the rest in order");
 }
 
+TEST_CASE(testBrowserPathRestore) {
+    using navidrome::BrowserNode;
+    BrowserNode artist;
+    artist.type = BrowserNode::Artist;
+    artist.id = "ar/1";
+    BrowserNode top;
+    top.type = BrowserNode::Category;
+    top.category = BrowserNode::CatArtistTopSongs;
+    BrowserNode similar = top;
+    similar.category = BrowserNode::CatArtistSimilarArtists;
+    check(navidrome::browserNodeKey(top) != navidrome::browserNodeKey(similar),
+          "categories without an id are told apart by their kind");
+    BrowserNode album;
+    album.type = BrowserNode::Album;
+    album.id = "al 2";
+    album.category = BrowserNode::CatGenres;
+    BrowserNode sameAlbum = album;
+    sameAlbum.category = BrowserNode::CatStarred;
+    check(navidrome::browserNodeKey(album) == navidrome::browserNodeKey(sameAlbum),
+          "a non-category node's key ignores the unused category field");
+    const std::vector<std::string> keys = { navidrome::browserNodeKey(artist), navidrome::browserNodeKey(album) };
+    const std::string saved = navidrome::joinBrowserPath(keys);
+    check(saved.find("ar/1") == std::string::npos, "ids are encoded so a '/' in one can't split the path");
+    check(navidrome::splitBrowserPath(saved) == keys, "a saved path splits back into its keys");
+    check(navidrome::splitBrowserPath("").empty(), "an empty setting restores nothing");
+
+    navidrome::BrowserPathRestore restore;
+    check(!restore.active(), "nothing to restore before start");
+    restore.start(saved);
+    check(restore.active() && restore.nextKey() == keys[0], "the walk starts at the root key");
+    check(!restore.advance() && restore.nextKey() == keys[1], "one level down");
+    check(restore.advance() && !restore.active(), "the walk ends at the saved node");
+    restore.start(saved);
+    restore.cancel();
+    check(!restore.active(), "cancel stops the walk");
+    check(!navidrome::browserNodeRestorable(BrowserNode::Loading) &&
+              !navidrome::browserNodeRestorable(BrowserNode::Error) &&
+              navidrome::browserNodeRestorable(BrowserNode::Song),
+          "loading and error rows are never saved");
+}
+
 TEST_CASE(testChildLoadRetry) {
     using navidrome::BrowserNode;
     auto album = std::make_shared<BrowserNode>();

@@ -7,6 +7,7 @@
 #include "../../core/NavidromeAudioMuse.h"
 #include "../../core/NavidromeLastFm.h"
 #include "../../core/NavidromeDebugLog.h"
+#include "../../core/NavidromeSettings.h"
 #include "../../core/NavidromeLibraryPlatform.h"
 #include <SDK/playlist.h>
 #include <SDK/metadb.h>
@@ -452,6 +453,7 @@ NSNotificationName const NavidromeBrowserSectionsDidChangeNotification =
             self->_reloadNotice = nil;
             self->_statusLabel.stringValue = notice ? notice : summary;
             [self->_outlineView reloadData];
+            [self startPathRestore];
         });
     });
 }
@@ -497,6 +499,7 @@ NSNotificationName const NavidromeBrowserSectionsDidChangeNotification =
                 [node.children addObjectsFromArray:childNodes];
             }
             [ov reloadItem:node reloadChildren:YES];
+            if (self->_restoreWaiting == node) [self continuePathRestoreUnder:node];
         });
     });
 }
@@ -524,10 +527,12 @@ NSNotificationName const NavidromeBrowserSectionsDidChangeNotification =
 
     const std::string queryUtf8 = query.UTF8String ?: "";
     if (!navidrome::isSearchQuery(queryUtf8)) {
+        const BOOL wasSearching = _isSearching;
         _isSearching = NO;
         [_filteredNodes removeAllObjects];
         [_outlineView reloadData];
         _statusLabel.stringValue = @"";
+        if (wasSearching) [self startPathRestore];
         return;
     }
 
@@ -969,6 +974,60 @@ static BOOL isArtistSubCategoryNode(NavidromeNode *n) {
     }
 
     return cell;
+}
+
+static std::string NBCNodeKey(NavidromeNode *n) {
+    return navidrome::browserNodeKey((int)n.type, (int)n.categoryKind, NBCStr(n.nodeId));
+}
+
+- (void)startPathRestore {
+    _restore.start(navidrome::cfg_browser_last_path.get().c_str());
+    _restoreWaiting = nil;
+    if (_restore.active()) [self continuePathRestoreUnder:nil];
+}
+
+- (void)continuePathRestoreUnder:(NavidromeNode *)parent {
+    _restoreWaiting = nil;
+    if (!_restore.active() || _isSearching) return;
+    NSArray<NavidromeNode *> *children = parent ? parent.children : _rootNodes;
+    NavidromeNode *found = nil;
+    for (NavidromeNode *n in children)
+        if (NBCNodeKey(n) == _restore.nextKey()) { found = n; break; }
+    if (!found) {
+        NAVIDROME_LOG("UI", "restore: saved row not found, stopping");
+        _restore.cancel();
+        return;
+    }
+    if (_restore.advance()) {
+        NSInteger row = [_outlineView rowForItem:found];
+        if (row < 0) return;
+        _restoringSelection = YES;
+        [_outlineView selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+        [_outlineView scrollRowToVisible:row];
+        _restoringSelection = NO;
+        NAVIDROME_LOG("UI", "restore: selected " + NBCStr(found.displayName));
+        return;
+    }
+    if (found.childrenLoaded) {
+        [_outlineView expandItem:found];
+        [self continuePathRestoreUnder:found];
+        return;
+    }
+    _restoreWaiting = found;
+    [_outlineView expandItem:found];
+}
+
+- (void)outlineViewSelectionDidChange:(NSNotification *)notification {
+    if (_restoringSelection || _outlineView.selectedRow < 0) return;
+    _restore.cancel();
+    _restoreWaiting = nil;
+    if (_isSearching) return;
+    std::vector<std::string> keys;
+    for (NavidromeNode *n = [_outlineView itemAtRow:_outlineView.selectedRow]; n; n = [_outlineView parentForItem:n]) {
+        if (!navidrome::browserNodeRestorable((int)n.type)) return;
+        keys.insert(keys.begin(), NBCNodeKey(n));
+    }
+    navidrome::cfg_browser_last_path.set(navidrome::joinBrowserPath(keys).c_str());
 }
 
 - (void)outlineViewItemDidCollapse:(NSNotification *)notification {

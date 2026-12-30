@@ -409,6 +409,56 @@ void BrowserWindow::populateRoot(LoadedPayload* payload) {
     }
     if (!m_reloadNotice.empty()) { setStatus(m_reloadNotice); m_reloadNotice.clear(); }
     else setStatus(navidrome::rootLoadSummary(m_rootNodes));
+    startPathRestore();
+}
+
+void BrowserWindow::startPathRestore() {
+    m_restore.start(navidrome::cfg_browser_last_path.get().c_str());
+    m_restoreWaiting = nullptr;
+    if (m_restore.active()) continuePathRestore(TVI_ROOT);
+}
+
+void BrowserWindow::continuePathRestore(HTREEITEM hParent) {
+    m_restoreWaiting = nullptr;
+    if (!m_restore.active() || m_isSearching) return;
+    HTREEITEM found = nullptr;
+    std::shared_ptr<NavidromeNode> node;
+    for (HTREEITEM h = hParent == TVI_ROOT ? m_tree.GetRootItem() : m_tree.GetChildItem(hParent); h;
+         h = m_tree.GetNextSiblingItem(h)) {
+        auto n = nodeForItem(h);
+        if (n && navidrome::browserNodeKey(*n) == m_restore.nextKey()) { found = h; node = n; break; }
+    }
+    if (!found) {
+        NAVIDROME_LOG("UI", "restore: saved row not found, stopping");
+        m_restore.cancel();
+        return;
+    }
+    if (m_restore.advance()) {
+        m_restoringSelection = true;
+        m_tree.SelectItem(found);
+        m_tree.EnsureVisible(found);
+        m_restoringSelection = false;
+        NAVIDROME_LOG("UI", "restore: selected " + node->displayName);
+        return;
+    }
+    if (node->childrenLoaded) {
+        m_tree.Expand(found, TVE_EXPAND);
+        continuePathRestore(found);
+        return;
+    }
+    m_restoreWaiting = node.get();
+    m_tree.Expand(found, TVE_EXPAND);
+}
+
+void BrowserWindow::savePath(HTREEITEM hItem) {
+    if (m_isSearching || m_restoringSelection) return;
+    std::vector<std::string> keys;
+    for (HTREEITEM h = hItem; h; h = m_tree.GetParentItem(h)) {
+        auto n = nodeForItem(h);
+        if (!n || !navidrome::browserNodeRestorable(n->type)) return;
+        keys.insert(keys.begin(), navidrome::browserNodeKey(*n));
+    }
+    navidrome::cfg_browser_last_path.set(navidrome::joinBrowserPath(keys).c_str());
 }
 
 void BrowserWindow::populateSearchResults(LoadedPayload* payload) {
@@ -445,6 +495,7 @@ void BrowserWindow::restoreBrowseTree() {
         }
     }
     setStatus(navidrome::rootLoadSummary(m_rootNodes));
+    startPathRestore();
 }
 
 void BrowserWindow::populateChildren(LoadedPayload* payload) {
@@ -484,6 +535,7 @@ void BrowserWindow::populateChildren(LoadedPayload* payload) {
         it.cChildren = 0;
         m_tree.SetItem(&it);
     }
+    if (m_restoreWaiting == parent.get()) continuePathRestore(NodeItem(parent));
 }
 
 BrowserWindow::TreeRebuild::TreeRebuild(BrowserWindow& w) : w(w) {
@@ -693,6 +745,11 @@ LRESULT BrowserWindow::OnTreeSelChanged(LPNMHDR pnmh) {
     auto* pnm = reinterpret_cast<LPNMTREEVIEW>(pnmh);
     HTREEITEM now = pnm->itemNew.hItem;
     if (!now) return 0;
+    if (!m_restoringSelection) {
+        m_restore.cancel();
+        m_restoreWaiting = nullptr;
+    }
+    savePath(now);
     const bool shift = (::GetKeyState(VK_SHIFT) & 0x8000) != 0;
     if (pnm->action == TVC_BYKEYBOARD && shift && m_selAnchor && m_nodeMap.count(m_selAnchor)) {
         selectRange(m_selAnchor, now);

@@ -29,6 +29,9 @@ inline std::string NBCStr(NSString *x) {
     NSArray<SubsonicRadioStation *> *_radioStations;
     NSMenuItem *_alchemyItem;
     NSMenuItem *_smartFadeItem;
+    navidrome::BrowserPathRestore _restore;
+    __weak NavidromeNode *_restoreWaiting;
+    BOOL _restoringSelection;
 }
 @property (nonatomic, strong) NSMutableArray<NavidromeNode *> *rootNodes;
 @property (nonatomic, assign) long long treeLoadedAtMs;
