@@ -34,6 +34,7 @@ on:
       - 'scripts/mac-dev-build.sh'
       - 'scripts/mac-syntax-check.sh'
       - 'scripts/win11-arm.sh'
+      - 'scripts/wine-linux.sh'
       - 'scripts/terminal-mac.sh'
       - 'scripts/mac-runner.sh'
       - 'scripts/test-proxy.sh'

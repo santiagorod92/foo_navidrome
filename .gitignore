@@ -45,6 +45,7 @@ build-win/
 build-win-x86/
 
 build-win-mac/
+build-wine/
 
 # macOS-native unit tests (make mac-test)
 build-mac/

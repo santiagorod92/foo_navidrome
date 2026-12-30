@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+import json
+import subprocess
+import sys
+
+
+def run(*args):
+    return subprocess.run(args, capture_output=True, text=True).stdout
+
+
+def clients():
+    out = []
+    for wid in run("xdotool", "search", "--onlyvisible", "--class", ".").split():
+        info = run("xwininfo", "-id", wid)
+        if "Map State: IsViewable" not in info:
+            continue
+        fields = {}
+        for line in info.splitlines():
+            line = line.strip()
+            for key in ("Absolute upper-left X", "Absolute upper-left Y", "Width", "Height"):
+                if line.startswith(key + ":"):
+                    fields[key] = int(line.split(":", 1)[1])
+        if len(fields) < 4:
+            continue
+        name = run("xdotool", "getwindowname", wid).strip()
+        wm = run("xdotool", "getwindowclassname", wid).strip()
+        out.append({
+            "address": hex(int(wid)),
+            "class": wm,
+            "title": name,
+            "at": [fields["Absolute upper-left X"], fields["Absolute upper-left Y"]],
+            "size": [fields["Width"], fields["Height"]],
+        })
+    return out
+
+
+args = [a for a in sys.argv[1:] if a != "-j"]
+if args[:1] == ["clients"]:
+    json.dump(clients(), sys.stdout)
+elif args[:1] == ["activewindow"]:
+    wid = run("xdotool", "getactivewindow").strip()
+    match = [c for c in clients() if c["address"] == (hex(int(wid)) if wid else "")]
+    json.dump(match[0] if match else {}, sys.stdout)
+elif args[:1] == ["dispatch"]:
+    pass
+else:
+    sys.exit(1)

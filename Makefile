@@ -1,7 +1,7 @@
 .PHONY: help setup hooks conventions-check graph test test-clean mac-test mac-test-clean i18n-check i18n-missing \
 	win-build win-build-x86 win-build-release-log win-build-patch win-build-minor win-build-major win-build-launch win-install win-test win-logs win-ui-smoke win-ui ui-compare \
 	mac-syntax mac-build mac-build-patch mac-build-minor mac-build-major mac-build-no-install mac-install mac-release mac-ci-build mac-logs \
-	win-build-mac \
+	win-build-mac wine-build wine \
 	mac-vm mac-vm-vnc mac-vm-open mac-vm-smoke mac-vm-ui mac-vm-test mac-vm-release mac-vm-build mac-vm-build-test \
 	win11 win11-vnc win11-open win11-test win11-release win11-seed win11-smoke win11-ui win11-logs \
 	win11-arm win11-arm-vnc win11-arm-web win11-arm-up win11-arm-open win11-arm-ssh win11-arm-logs win11-arm-down win11-arm-status win11-arm-prepare win11-arm-reset win11-arm-shot \
@@ -38,6 +38,9 @@ help:
 	@echo "  win-logs              follow the local Wine debug log, colourised (run beside win-build-launch)"
 	@echo "  ui-compare            same UI scenario on several platforms + a step matrix: ARGS='playqueue' (default wine win11) / 'smoke wine win11 mac'"
 	@echo "  win-ui-smoke          UI smoke test in the local Wine foobar2000: open browser, expand, play, assert log (needs win-build-launch'd DLL)"
+	@echo "                        (on a Mac: in the Linux Wine container with build-wine/foo_navidrome.dll, make wine-build)"
+	@echo "  wine                  start the Linux Wine container (scripts/wine-linux.sh) and open its screen (VNC=0: no Screen Sharing)"
+	@echo "  wine-<cmd>            any wine-linux.sh command: -provision, -seed, -down, -status, -shot, -fb2k ARGS='log 60', ..."
 	@echo "  win-ui                ui-test.sh wine ARGS='playqueue' / 'search' / 'i18n' / 'offline' / 'lyricsmeta' / 'solo' / 'prefs main' / 'key down' / 'shot'"
 	@echo "  win-test              dispatch build-windows.yml on GH runner, install, [ARGS=--launch]"
 	@echo "                        (win-logs / mac-logs share scripts/navidrome-logs.sh — pass ARGS=-a for the whole file)"
@@ -53,6 +56,7 @@ help:
 	@echo "  mac-logs              follow the local macOS debug log, colourised (run beside mac-build)"
 	@echo ""
 	@echo "  win-build-mac         cross-compile the Windows x64 DLL on a Mac -> build-win-mac/foo_navidrome.dll"
+	@echo "  wine-build            the same with the debug log, for the Wine container -> build-wine/foo_navidrome.dll"
 	@echo ""
 	@echo "  mac-vm                boot the macOS VM (../macos-devbox), open its screen (VNC) in the browser, deploy the latest release, launch [VNC=0: no browser]"
 	@echo "  mac-vm-vnc            boot the macOS VM and open its screen (noVNC) in the browser — nothing deployed"
@@ -213,6 +217,16 @@ mac-logs:
 
 win-build-mac:
 	./scripts/win-build-mac.sh
+
+wine-build:
+	BUILD=$(CURDIR)/build-wine ./scripts/win-build-mac.sh --debug-log
+
+wine:
+	./scripts/wine-linux.sh up
+	@if [ "$(VNC)" != 0 ]; then ./scripts/wine-linux.sh open; fi
+
+wine-%:
+	./scripts/wine-linux.sh $* $(ARGS)
 
 TERMINAL_MAC_SH = $(abspath scripts/terminal-mac.sh)
 MVM ?= $(if $(filter Darwin,$(shell uname)),$(TERMINAL_MAC_SH),$(abspath ../macos-devbox/mvm))

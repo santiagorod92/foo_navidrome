@@ -265,6 +265,34 @@ Windows on ARM runs emulated.
 | `make win11-arm-cfg ARGS="SQL"` | Change a guest setting in its `config.sqlite` (stops foobar2000 first) |
 | `make win11-arm-test` | Build the unit tests for Windows and run them in the guest |
 
+### macOS — runtime-test the *Windows* component under Linux Wine (container)
+
+What Arch users run (foobar2000 from the AUR under wine-staging), on a Mac. Wine isn't
+packaged for macOS any more (the Homebrew cask is disabled), and Wine on Arch is what users
+report against, so `scripts/wine-linux.sh` runs that setup in a container: `archlinux` with
+`wine-staging` and the AUR `foobar2000` package, on an Xvfb screen with openbox. On a Mac the
+container runs in its own colima profile (`foo-wine`, vz + Rosetta, x86_64), on Linux in the
+local Docker. Rosetta doesn't run 32-bit Windows code, so it's x64 only. The commands mirror
+`win11-arm.sh`, so the Wine UI tests of all three repos run there unchanged: on a Mac,
+`ui-test.sh wine ...` builds `wclick.exe`, installs the DLL and re-runs itself inside the
+container.
+
+| Command | What it does |
+|---------|--------------|
+| `brew install colima docker` | One-time |
+| `make wine` | Start colima and the container (the first run builds the image) and open its screen in Screen Sharing (`VNC=0`: don't) |
+| `make wine-provision` | One-time: the prefix, the WebView2 runtime (Fixed Version, registered like an install), every sibling x64 DLL built next to this repo, Panels UI as the UI module, two silent tracks, then `seed` |
+| `make wine-seed` | Point foo_navidrome at `NAVIDROME_TEST_URL` as `NAVIDROME_TEST_USERNAME` / `NAVIDROME_TEST_PASSWORD`, browsing only the server's first library |
+| `make wine-build` | `build-wine/foo_navidrome.dll`: the Mac cross-build with the debug log the Wine scenarios read |
+| `make win-ui-smoke` / `make win-ui ARGS='playqueue'` | The Wine UI scenarios, in the container |
+| `make wine-fb2k ARGS='start\|stop\|log 60'` / `wine-shot` / `wine-cfg ARGS="SQL"` / `wine-status` | Drive foobar2000 there, screenshot, change a setting, state |
+| `make wine-down` / `wine-reset` | Stop the container (and the colima profile) / also delete its home folder |
+
+The container's home (prefix and portable profile) is `~/.local/share/foo_navidrome-wine/home`
+on the host. It has no Windows fonts (no Segoe UI) and uses Wine's builtin MSVC runtime DLLs,
+as on Arch, so it shows what Linux users see. `WINEDLLOVERRIDES` and `WINEDEBUG` pass
+through to `fb2k start`.
+
 ### Linux — runtime-test the *macOS* component in a local macOS VM
 
 No Mac needed. The VM is the sibling repo `../macos-devbox` (its `mvm` CLI): x86_64 macOS

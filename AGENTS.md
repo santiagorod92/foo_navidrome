@@ -311,6 +311,14 @@ anything repo-specific stays in the repo's own sections.
   `profile/user-components-x64/<name>/`. Each repo's `win-build`/`deploy` installs its own DLL,
   and the others stay as last installed. `tools/wclick.c` (originally from foo_ui_panels) posts
   clicks and keys without touching the host pointer.
+- **Linux Wine on a Mac:** foo_navidrome's `scripts/wine-linux.sh` runs Arch's wine-staging and
+  the AUR `foobar2000` in a container (colima profile `foo-wine`, vz + Rosetta; local Docker on
+  Linux) with `win11-arm.sh`'s commands: on a Mac `ui-test.sh wine` re-runs itself inside it, and
+  every repo has `make wine` / `wine-<cmd>`. Rosetta runs no 32-bit Windows code (x64 only) and
+  now and then aborts a start (`xsave` assertion): rerun. Xvfb needs `-noreset` or it loses the
+  RandR mode. WebView2 is the Fixed Version cab, registered under EdgeUpdate `Clients` and
+  `ClientState`. As on Arch, there's no Segoe UI and Wine's builtin MSVC DLLs load: its
+  `msvcp140_atomic_wait` aborts foobar2000 on a failed HTTP request.
 - **macOS VM:** `../macos-devbox` (`mvm`, dockur/macos, Intel guest). **Windows 11 VM:**
   `../windows-devbox` (`wvm`, dockur/windows), for Dark Mode, DPI and native theming that Wine
   fakes. Never `docker prune`/`rm`/`rmi`.

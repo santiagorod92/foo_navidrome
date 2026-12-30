@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+geometry=""
+while [ $# -gt 1 ]; do
+  case "$1" in
+    -g) geometry="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+out="${1:?usage: grim [-g 'X,Y WxH'] FILE}"
+if [ -n "$geometry" ]; then
+  xy="${geometry%% *}"; wh="${geometry#* }"
+  import -window root -crop "${wh}+${xy%,*}+${xy#*,}" +repage "$out"
+else
+  import -window root "$out"
+fi
