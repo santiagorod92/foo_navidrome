@@ -93,6 +93,48 @@ TEST_CASE(testStarRatingSimilarRandom) {
         check(err == "boom" && similar.empty(),
               "fetchSimilarSongs propagates the client's error with no nodes");
     }
+    {
+        std::string start, end;
+        check(navidrome::sonicPathEndpoints({ "a", "b", "c", "d" }, start, end) &&
+              start == "a" && end == "d",
+              "sonicPathEndpoints takes the first and last selected ids as the path endpoints");
+        check(!navidrome::sonicPathEndpoints({ "only" }, start, end) && start.empty() && end.empty(),
+              "sonicPathEndpoints needs at least two songs");
+        check(!navidrome::sonicPathEndpoints({ "same", "same" }, start, end),
+              "sonicPathEndpoints rejects identical endpoints");
+    }
+    {
+        FakeBrowserClient fc;
+        fc.sonicSupported = true;
+        navidrome::Song sonic; sonic.id = "sonic1"; sonic.title = "Sonic";
+        fc.sonicSongs = { sonic };
+        std::string err;
+        auto similar = navidrome::fetchSimilarSongs(fc, "song1", 50, err, true);
+        check(err.empty() && similar.size() == 1 && similar[0]->id == "sonic1",
+              "a song seed prefers getSonicSimilarTracks when the extension is advertised");
+        check(fc.calls.back() == "getSonicSimilarTracks:song1:50",
+              "the sonic path forwards the song id and count");
+    }
+    {
+        FakeBrowserClient fc;
+        fc.sonicSupported = true;
+        std::string err;
+        auto similar = navidrome::fetchSimilarSongs(fc, "artist1", 50, err, false);
+        check(err.empty() && similar.size() == 1 && similar[0]->id == "s6",
+              "an artist/album seed keeps using getSimilarSongs2 (no sonic song id)");
+        check(fc.calls.back() == "getSimilarSongs:artist1:50",
+              "a non-song seed never calls the sonic endpoint");
+    }
+    {
+        FakeBrowserClient fc;
+        fc.sonicSupported = true;
+        std::string err;
+        auto similar = navidrome::fetchSimilarSongs(fc, "song1", 50, err, true);
+        check(err.empty() && similar.size() == 1 && similar[0]->id == "s6",
+              "an empty sonic answer falls back to getSimilarSongs2");
+        check(fc.calls.back() == "getSimilarSongs:song1:50",
+              "the fallback reaches getSimilarSongs after an empty sonic result");
+    }
 }
 
 TEST_CASE(testInstantMixDropsSeed) {

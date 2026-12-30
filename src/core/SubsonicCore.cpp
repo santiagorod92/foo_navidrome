@@ -553,6 +553,32 @@ std::vector<Song> SubsonicCore::getSimilarSongs(const std::string& itemId, int c
     return result;
 }
 
+std::vector<Song> SubsonicCore::getSonicSimilarTracks(const std::string& songId, int count,
+                                                      std::string& outError) {
+    if (songId.empty()) return {};
+    std::string body = httpGet(
+        buildURL("getSonicSimilarTracks.view", "id=" + enc(songId) + "&count=" + std::to_string(count)),
+        outError);
+    if (body.empty()) return {};
+    auto root = checkResponse(body, outError);
+    if (root.isNull()) return {};
+    return parseSonicMatchSongs(root);
+}
+
+std::vector<Song> SubsonicCore::findSonicPath(const std::string& startSongId,
+                                              const std::string& endSongId, int count,
+                                              std::string& outError) {
+    if (startSongId.empty() || endSongId.empty()) return {};
+    std::string body = httpGet(
+        buildURL("findSonicPath.view", "startSongId=" + enc(startSongId) +
+                 "&endSongId=" + enc(endSongId) + "&count=" + std::to_string(count)),
+        outError);
+    if (body.empty()) return {};
+    auto root = checkResponse(body, outError);
+    if (root.isNull()) return {};
+    return parseSonicMatchSongs(root);
+}
+
 ArtistInfo SubsonicCore::getArtistInfo(const std::string& artistId, std::string& outError) {
     if (artistId.empty()) return {};
     std::string body = httpGet(

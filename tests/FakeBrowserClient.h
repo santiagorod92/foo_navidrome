@@ -119,6 +119,16 @@ struct FakeBrowserClient : navidrome::IBrowserClient {
         if (!error.empty()) return {};
         navidrome::Song s; s.id = "s6"; s.title = "Similar"; return { s };
     }
+    bool sonicSupported = false;
+    std::vector<navidrome::Song> sonicSongs;
+    bool sonicSimilaritySupported() override { return sonicSupported; }
+    std::vector<navidrome::Song> getSonicSimilarTracks(const std::string& id, int count,
+                                                       std::string& e) override {
+        calls.push_back("getSonicSimilarTracks:" + id + ":" + std::to_string(count));
+        e = error;
+        if (!error.empty()) return {};
+        return sonicSongs;
+    }
     std::vector<navidrome::Song> getAllSongs(std::string& e) override {
         calls.push_back("getAllSongs");
         e = error;

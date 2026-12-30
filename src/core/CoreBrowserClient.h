@@ -59,6 +59,13 @@ public:
     std::vector<Song> getSimilarSongs(const std::string& id, int n, std::string& e) override {
         return m_core.getSimilarSongs(id, n, e);
     }
+    bool sonicSimilaritySupported() override {
+        ServerInfo info;
+        return m_core.capabilities(info) && info.hasExtension(kSonicSimilarityExtension);
+    }
+    std::vector<Song> getSonicSimilarTracks(const std::string& id, int n, std::string& e) override {
+        return m_core.getSonicSimilarTracks(id, n, e);
+    }
     std::vector<Song> getRandomSongs(int n, std::string& e) override {
         return m_core.getRandomSongs(n, e);
     }

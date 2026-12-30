@@ -586,6 +586,11 @@ struct IBrowserClient {
     virtual std::vector<NowPlayingEntry> getNowPlaying(std::string& outError) = 0;
     virtual std::vector<Song>         getSimilarSongs(const std::string& itemId, int count,
                                                       std::string& outError) = 0;
+    virtual bool                      sonicSimilaritySupported() { return false; }
+    virtual std::vector<Song>         getSonicSimilarTracks(const std::string& songId, int count,
+                                                            std::string& outError) {
+        (void)songId; (void)count; (void)outError; return {};
+    }
     virtual std::vector<Song>         getRandomSongs(int count, std::string& outError) = 0;
     virtual std::vector<Song>         getAllSongs(std::string& outError) = 0;
     virtual ArtistInfo                 getArtistInfo(const std::string& artistId,
@@ -687,6 +692,16 @@ StarRatingResult applyRatingToNodes(IBrowserClient& client,
                                     const std::vector<BrowserNodePtr>& targets,
                                     int stars);
 
+inline bool sonicPathEndpoints(const std::vector<std::string>& ids,
+                               std::string& start, std::string& end) {
+    start.clear();
+    end.clear();
+    if (ids.size() < 2) return false;
+    start = ids.front();
+    end   = ids.back();
+    return !start.empty() && !end.empty() && start != end;
+}
+
 inline bool isSimilarEligible(const BrowserNode& n) {
     return !n.id.empty() &&
            (n.type == BrowserNode::Artist || n.type == BrowserNode::Album ||
@@ -703,7 +718,7 @@ inline std::vector<BrowserNodePtr> withoutSongId(std::vector<BrowserNodePtr> nod
 
 std::vector<BrowserNodePtr> fetchSimilarSongs(IBrowserClient& client,
                                               const std::string& itemId, int count,
-                                              std::string& outError);
+                                              std::string& outError, bool seedIsSong = false);
 
 std::vector<BrowserNodePtr> fetchRandomMix(IBrowserClient& client, int count,
                                            std::string& outError);

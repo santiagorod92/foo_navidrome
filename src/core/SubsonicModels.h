@@ -185,6 +185,7 @@ inline const char* albumListTypeName(AlbumListType type) {
     }
 }
 
+constexpr const char* kSonicSimilarityExtension = "sonicSimilarity";
 struct OpenSubsonicExtension {
     std::string      name;
     std::vector<int> versions;

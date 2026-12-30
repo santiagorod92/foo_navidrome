@@ -361,7 +361,12 @@ std::vector<BrowserNodePtr> songsToNodes(const std::vector<Song>& songs) {
 
 std::vector<BrowserNodePtr> fetchSimilarSongs(IBrowserClient& client,
                                               const std::string& itemId, int count,
-                                              std::string& outError) {
+                                              std::string& outError, bool seedIsSong) {
+    if (seedIsSong && client.sonicSimilaritySupported()) {
+        std::string sonicError;
+        auto sonic = client.getSonicSimilarTracks(itemId, count, sonicError);
+        if (!sonic.empty()) { outError.clear(); return songsToNodes(sonic); }
+    }
     return songsToNodes(client.getSimilarSongs(itemId, count, outError));
 }
 

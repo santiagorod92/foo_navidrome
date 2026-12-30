@@ -328,7 +328,8 @@ void runInstantMix(metadb_handle_ptr seed, std::string seedId, navidrome::Browse
     NAVIDROME_LOG("UI", "Instant Mix: seed=" + seedId + " count=" + std::to_string(count));
     runWithProgress(navidrome::tr("Instant Mix"), std::string(navidrome::tr("Instant Mix")) + ": " + title,
         [seedId, seedType, count](threaded_process_status& status, abort_callback& abort, std::string& err) {
-            auto nodes = navidrome::fetchSimilarSongs(navidrome::libraryClient(), seedId, count, err);
+            auto nodes = navidrome::fetchSimilarSongs(navidrome::libraryClient(), seedId, count, err,
+                                                      seedType == navidrome::BrowserNode::Song);
             abort.check();
             nodes = navidrome::withoutSongId(std::move(nodes), seedId);
             if (nodes.empty() && err.empty()) nodes = audioMuseMix(seedId, seedType, status, abort, err);
@@ -359,6 +360,29 @@ void navidrome::startInstantMix(const BrowserNodePtr& seed) {
         if (h.get_count() > 0) seedHandle = h[0];
     }
     runInstantMix(seedHandle, seed->id, seed->type, seed->displayName.empty() ? seed->id : seed->displayName);
+}
+
+void navidrome::sonicPath(std::string startId, std::string endId, std::string label) {
+    if (startId.empty() || endId.empty()) return;
+    const std::string name = std::string(tr("Sonic Path")) + ": " + label;
+    NAVIDROME_LOG("UI", "Sonic Path: " + startId + " -> " + endId);
+    runWithProgress(tr("Sonic Path"), name,
+        [startId, endId](threaded_process_status& status, abort_callback& abort, std::string& err) {
+            (void)status;
+            auto songs = libraryCore().findSonicPath(startId, endId, 25, err);
+            abort.check();
+            std::vector<BrowserNodePtr> nodes;
+            nodes.reserve(songs.size());
+            for (const auto& s : songs) nodes.push_back(makeSongNode(s));
+            if (nodes.empty() && err.empty())
+                err = tr("This Navidrome server couldn't build a sonic path between these songs. It needs "
+                         "audio analysis (the OpenSubsonic sonicSimilarity extension, e.g. the AudioMuse-AI plugin).");
+            return nodes;
+        },
+        [name](std::vector<BrowserNodePtr> nodes) {
+            const std::size_t n = playNodesInNewPlaylist(nodes, name);
+            NAVIDROME_LOG("UI", "Sonic Path playlist \"" + name + "\": " + std::to_string(n) + " tracks");
+        });
 }
 
 namespace {
@@ -399,25 +423,54 @@ void startSmartFade(metadb_handle_list_cref data) {
     navidrome::audioMuseSmartFade(std::move(ids), std::move(label));
 }
 
+void startSonicPath(metadb_handle_list_cref data) {
+    std::vector<std::string> ids;
+    std::string startTitle, endTitle;
+    for (t_size i = 0; i < data.get_count(); ++i) {
+        const std::string id = navidrome::trackIdFromURI(data[i]->get_path());
+        if (id.empty()) continue;
+        std::string title = id;
+        file_info_impl info;
+        if (data[i]->get_info(info) && info.meta_get_count_by_name("title") > 0)
+            title = info.meta_get("title", 0);
+        if (ids.empty()) startTitle = title;
+        endTitle = title;
+        ids.push_back(id);
+    }
+    std::string start, end;
+    if (!navidrome::sonicPathEndpoints(ids, start, end)) return;
+    navidrome::sonicPath(std::move(start), std::move(end), startTitle + " \u2192 " + endTitle);
+}
+
+unsigned oursTrackCount(metadb_handle_list_cref data) {
+    unsigned n = 0;
+    for (t_size i = 0; i < data.get_count(); ++i)
+        if (!navidrome::trackIdFromURI(data[i]->get_path()).empty()) ++n;
+    return n;
+}
+
 constexpr unsigned kItemInstantMix = 0;
 constexpr unsigned kItemAlchemy    = 1;
 constexpr unsigned kItemSmartFade  = 2;
+constexpr unsigned kItemSonicPath  = 3;
 
 class navidrome_mix_context_menu : public contextmenu_item_simple {
 public:
     GUID get_parent() override { return navidrome::guids::contextMenuGroup; }
-    unsigned get_num_items() override { return kItemSmartFade + 1; }
+    unsigned get_num_items() override { return kItemSonicPath + 1; }
 
     void get_item_name(unsigned index, pfc::string_base& out) override {
         out = navidrome::tr(index == kItemInstantMix ? "Instant Mix"
                           : index == kItemAlchemy    ? "Song Alchemy (AudioMuse-AI)"
-                                                     : "Smart Fade (AudioMuse-AI)");
+                          : index == kItemSmartFade  ? "Smart Fade (AudioMuse-AI)"
+                                                     : "Sonic Path");
     }
 
     bool get_item_description(unsigned index, pfc::string_base& out) override {
         out = index == kItemInstantMix ? navidrome::tr("Inserts songs similar to this track after it and plays them.")
             : index == kItemAlchemy    ? navidrome::tr("Blends the selected tracks into a new AudioMuse-AI playlist.")
-            : navidrome::tr("Orders similar songs, or the selected ones, so each flows into the next, cut at AudioMuse-AI's fade points.");
+            : index == kItemSmartFade  ? navidrome::tr("Orders similar songs, or the selected ones, so each flows into the next, cut at AudioMuse-AI's fade points.")
+            : navidrome::tr("Builds a new playlist that moves gradually from the first selected song to the last through audio-similar tracks.");
         return true;
     }
 
@@ -430,20 +483,21 @@ public:
     bool context_get_display(unsigned index, metadb_handle_list_cref data,
                              pfc::string_base& out, unsigned& flags, const GUID& caller) override {
         (void)flags; (void)caller;
-        bool anyOurs = false;
-        for (t_size i = 0; i < data.get_count() && !anyOurs; ++i)
-            anyOurs = !navidrome::trackIdFromURI(data[i]->get_path()).empty();
-        if (!anyOurs) return false;
-        if (index != kItemInstantMix && !navidrome::audioMuseSettings().configured()) return false;
+        const unsigned ours = oursTrackCount(data);
+        if (ours == 0) return false;
+        if (index == kItemSonicPath && ours < 2) return false;
+        if (index != kItemInstantMix && index != kItemSonicPath &&
+            !navidrome::audioMuseSettings().configured()) return false;
         get_item_name(index, out);
         return true;
     }
 
     void context_command(unsigned index, metadb_handle_list_cref data, const GUID& caller) override {
         (void)caller;
-        if (index == kItemInstantMix)   startInstantMix(data);
-        else if (index == kItemAlchemy) startAlchemy(data);
-        else                            startSmartFade(data);
+        if (index == kItemInstantMix)      startInstantMix(data);
+        else if (index == kItemAlchemy)    startAlchemy(data);
+        else if (index == kItemSmartFade)  startSmartFade(data);
+        else                               startSonicPath(data);
     }
 };
 

@@ -70,6 +70,9 @@ public:
     std::vector<Genre> getGenres(std::string& outError);
     std::vector<Song>  getSongsForGenre(const std::string& genre, int count, std::string& outError);
     std::vector<Song>  getSimilarSongs(const std::string& itemId, int count, std::string& outError);
+    std::vector<Song>  getSonicSimilarTracks(const std::string& songId, int count, std::string& outError);
+    std::vector<Song>  findSonicPath(const std::string& startSongId, const std::string& endSongId,
+                                     int count, std::string& outError);
     std::vector<Song>  getRandomSongs(int count, std::string& outError);
     std::vector<Song>  getAllSongs(std::string& outError, int pageSize = kAllSongsPageSize, long long expected = 0,
                                    std::vector<std::string>* pages = nullptr);

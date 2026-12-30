@@ -152,6 +152,15 @@ inline Song parseSong(const json::Value& s) {
     return so;
 }
 
+inline std::vector<Song> parseSonicMatchSongs(const json::Value& root) {
+    std::vector<Song> out;
+    for (auto* m : root["sonicMatch"].items()) {
+        Song s = parseSong((*m)["entry"]);
+        if (!s.id.empty()) out.push_back(std::move(s));
+    }
+    return out;
+}
+
 inline Album parseAlbum(const json::Value& a) {
     Album al;
     al.id         = jId(a, "id");

@@ -19,6 +19,8 @@ audiomuse::Settings audioMuseSettings();
 
 void startInstantMix(const BrowserNodePtr& seed);
 
+void sonicPath(std::string startId, std::string endId, std::string label);
+
 void audioMuseTextSearchPrompt();
 void audioMuseInstantPlaylistPrompt();
 void audioMuseAlchemy(std::vector<audiomuse::AlchemySeed> seeds, std::string label);

@@ -114,6 +114,42 @@ TEST_CASE(testSubsonicCore) {
 
     {
         FakeTransport tx; FakeSettings cfg; cfg.s = basicSettings();
+        tx.routes.push_back({"getSonicSimilarTracks.view",
+            R"({"subsonic-response":{"status":"ok","sonicMatch":[{"entry":{"id":"a","title":"A"},"similarity":0.9},{"entry":{"id":"b","title":"B"},"similarity":0.4}]}})"});
+        SubsonicCore core(tx, cfg);
+        std::string err;
+        auto songs = core.getSonicSimilarTracks("song 1", 5, err);
+        check(err.empty() && songs.size() == 2 && songs[0].id == "a" && songs[1].id == "b",
+              "getSonicSimilarTracks parses each sonicMatch entry into a song in order");
+        check(tx.urls.size() == 1 &&
+              tx.urls[0].find("/rest/getSonicSimilarTracks.view?") != std::string::npos &&
+              tx.urls[0].find("&id=song%201") != std::string::npos &&
+              tx.urls[0].find("&count=5") != std::string::npos,
+              "getSonicSimilarTracks sends the encoded song id and count");
+        check(core.getSonicSimilarTracks("", 5, err).empty() && tx.urls.size() == 1,
+              "getSonicSimilarTracks sends nothing without a song id");
+    }
+
+    {
+        FakeTransport tx; FakeSettings cfg; cfg.s = basicSettings();
+        tx.routes.push_back({"findSonicPath.view",
+            R"({"subsonic-response":{"status":"ok","sonicMatch":[{"entry":{"id":"start","title":"S"},"similarity":1.0},{"entry":{"id":"mid","title":"M"},"similarity":0.6},{"entry":{"id":"end","title":"E"},"similarity":0.45}]}})"});
+        SubsonicCore core(tx, cfg);
+        std::string err;
+        auto path = core.findSonicPath("start", "end", 25, err);
+        check(err.empty() && path.size() == 3 && path.front().id == "start" && path.back().id == "end",
+              "findSonicPath returns the ordered path start..end");
+        check(tx.urls.size() == 1 &&
+              tx.urls[0].find("/rest/findSonicPath.view?") != std::string::npos &&
+              tx.urls[0].find("&startSongId=start") != std::string::npos &&
+              tx.urls[0].find("&endSongId=end") != std::string::npos,
+              "findSonicPath sends both endpoint song ids");
+        check(core.findSonicPath("start", "", 25, err).empty() && tx.urls.size() == 1,
+              "findSonicPath sends nothing without both endpoints");
+    }
+
+    {
+        FakeTransport tx; FakeSettings cfg; cfg.s = basicSettings();
         tx.forcedError = { navidrome::ErrorKind::Network, 0, 0, "reset" };
         tx.failTimes = 2;
         SubsonicCore core(tx, cfg);
