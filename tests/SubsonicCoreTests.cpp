@@ -453,13 +453,18 @@ TEST_CASE(testAllSongsParallelAndSnapshot) {
         check(err.empty() && first.size() == 3 && !cached && tx.searches() == 1, "the first listing asks the server");
         auto again = core.getAllSongsCached(file, true, cached, err);
         check(err.empty() && again.size() == 3 && cached && tx.searches() == 1,
-              "an unchanged scan is answered from the snapshot");
+              "a second listing is answered from the cache without a scan check");
         core.getAllSongsCached(file, false, cached, err);
-        check(!cached && tx.searches() == 2, "a refresh asks the server even with a snapshot");
+        check(tx.searches() == 1, "a refresh with an unchanged scan reuses the cache without asking");
         tx.lastScan = "2026-12-15T00:00:00Z";
         tx.songs = 4;
-        auto rescanned = core.getAllSongsCached(file, true, cached, err);
-        check(!cached && rescanned.size() == 4, "a new scan makes the snapshot stale");
+        auto stale = core.getAllSongsCached(file, true, cached, err);
+        check(cached && stale.size() == 3 && tx.searches() == 1,
+              "the fast path serves the stale cache without a scan check");
+        auto fresh = core.getAllSongsCached(file, false, cached, err);
+        check(fresh.size() == 4 && tx.searches() == 2, "a refresh picks up a new scan");
+        auto after = core.getAllSongsCached(file, true, cached, err);
+        check(cached && after.size() == 4 && tx.searches() == 2, "the fast path then serves the refreshed cache");
         FakeSettings other; other.s = basicSettings(); other.s.username = "someone";
         navidrome::SubsonicCore otherCore(tx, other);
         otherCore.getAllSongsCached(file, true, cached, err);
@@ -474,6 +479,27 @@ TEST_CASE(testAllSongsParallelAndSnapshot) {
         std::filesystem::resize_file(file, std::filesystem::file_size(file) - 1, ec);
         check(!navidrome::readSongSnapshot(file, back), "a truncated snapshot is refused");
     }
+    std::filesystem::remove(file, ec);
+}
+
+TEST_CASE(testAllSongsMemoSharesCache) {
+    const auto file = (std::filesystem::temp_directory_path() / "foo_navidrome_song_memo_test.txt").string();
+    std::error_code ec;
+    std::filesystem::remove(file, ec);
+    LibraryTransport tx; tx.songs = 5;
+    FakeSettings cfg; cfg.s = basicSettings();
+    navidrome::SubsonicCore core(tx, cfg);
+    std::string err;
+    bool cached = false;
+    core.getAllSongsCached(file, true, cached, err);
+    const int afterLoad = tx.searches();
+    auto memo = core.getAllSongsMemo(err);
+    check(err.empty() && memo.size() == 5 && tx.searches() == afterLoad,
+          "getAllSongsMemo reuses the in-memory library without a fetch");
+    navidrome::SubsonicCore cold(tx, cfg);
+    auto first = cold.getAllSongsMemo(err);
+    check(err.empty() && first.size() == 5 && tx.searches() == afterLoad + 1,
+          "getAllSongsMemo fetches once when nothing is cached");
     std::filesystem::remove(file, ec);
 }
 }

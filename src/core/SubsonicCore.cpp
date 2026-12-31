@@ -798,27 +798,77 @@ std::string SubsonicCore::songSnapshotKey() const {
 std::vector<Song> SubsonicCore::getAllSongsCached(const std::string& snapshotFile, bool useSnapshot,
                                                   bool& fromSnapshot, std::string& outError) {
     fromSnapshot = false;
+    const std::string key = songSnapshotKey();
+
+    if (useSnapshot) {
+        {
+            std::lock_guard<std::mutex> data(m_songsDataMutex);
+            if (m_songsDataKey == key && !m_songsData.empty()) {
+                fromSnapshot = true;
+                return m_songsData;
+            }
+        }
+        SongSnapshot snapshot;
+        if (readSongSnapshot(snapshotFile, snapshot) && snapshot.key == key) {
+            std::string parseError;
+            auto songs = songsFromPages(snapshot.pages, parseError);
+            if (parseError.empty() && !songs.empty()) {
+                {
+                    std::lock_guard<std::mutex> data(m_songsDataMutex);
+                    m_songsDataKey = key;
+                    m_songsDataStamp = snapshot.stamp;
+                    m_songsData = songs;
+                }
+                fromSnapshot = true;
+                NAVIDROME_LOG("API", "getAllSongs: " + std::to_string(songs.size()) +
+                              " songs from the snapshot of " + snapshot.stamp);
+                return songs;
+            }
+        }
+    }
+
+    std::lock_guard<std::mutex> load(m_songsLoadMutex);
     std::string statusError;
     const ScanStatus status = getScanStatus(statusError);
     const std::string stamp = statusError.empty() && !status.scanning && !status.lastScan.empty()
         ? status.lastScan + "|" + std::to_string(status.count) : std::string();
-    const std::string key = songSnapshotKey();
-    SongSnapshot snapshot;
-    if (useSnapshot && !stamp.empty() && readSongSnapshot(snapshotFile, snapshot) && snapshot.key == key &&
-        snapshot.stamp == stamp) {
-        std::string parseError;
-        auto songs = songsFromPages(snapshot.pages, parseError);
-        if (parseError.empty() && !songs.empty()) {
-            fromSnapshot = true;
-            NAVIDROME_LOG("API", "getAllSongs: " + std::to_string(songs.size()) + " songs from the snapshot of " +
-                          status.lastScan);
-            return songs;
+
+    {
+        std::lock_guard<std::mutex> data(m_songsDataMutex);
+        if (m_songsDataKey == key && !m_songsData.empty() && !stamp.empty() && m_songsDataStamp == stamp)
+            return m_songsData;
+    }
+    if (!stamp.empty()) {
+        SongSnapshot snapshot;
+        if (readSongSnapshot(snapshotFile, snapshot) && snapshot.key == key && snapshot.stamp == stamp) {
+            std::string parseError;
+            auto songs = songsFromPages(snapshot.pages, parseError);
+            if (parseError.empty() && !songs.empty()) {
+                std::lock_guard<std::mutex> data(m_songsDataMutex);
+                m_songsDataKey = key;
+                m_songsDataStamp = stamp;
+                m_songsData = songs;
+                return songs;
+            }
         }
     }
+
     std::vector<std::string> pages;
     auto songs = getAllSongs(outError, kAllSongsPageSize, statusError.empty() ? status.count : 0, &pages);
-    if (outError.empty() && !stamp.empty()) writeSongSnapshot(snapshotFile, { key, stamp, std::move(pages) });
+    if (!outError.empty()) return songs;
+    if (!stamp.empty()) writeSongSnapshot(snapshotFile, { key, stamp, std::move(pages) });
+    {
+        std::lock_guard<std::mutex> data(m_songsDataMutex);
+        m_songsDataKey = key;
+        m_songsDataStamp = stamp;
+        m_songsData = songs;
+    }
     return songs;
+}
+
+std::vector<Song> SubsonicCore::getAllSongsMemo(std::string& outError) {
+    bool fromSnapshot = false;
+    return getAllSongsCached(std::string(), true, fromSnapshot, outError);
 }
 
 bool SubsonicCore::setStarred(bool starred, const std::string& itemId, StarKind kind,

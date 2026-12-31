@@ -80,6 +80,7 @@ public:
                                    std::vector<std::string>* pages = nullptr);
     std::vector<Song>  getAllSongsCached(const std::string& snapshotFile, bool useSnapshot, bool& fromSnapshot,
                                          std::string& outError);
+    std::vector<Song>  getAllSongsMemo(std::string& outError);
     static constexpr int kAllSongsPageSize = 500;
     static constexpr int kParallelPages = 4;
     ArtistInfo         getArtistInfo(const std::string& artistId, std::string& outError);
@@ -165,5 +166,10 @@ private:
     std::mutex               m_capsMutex;
     std::string              m_capsServer;
     ServerInfo               m_caps;
+    std::mutex               m_songsLoadMutex;
+    std::mutex               m_songsDataMutex;
+    std::vector<Song>        m_songsData;
+    std::string              m_songsDataKey;
+    std::string              m_songsDataStamp;
 };
 }

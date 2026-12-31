@@ -69,7 +69,7 @@ public:
     std::vector<Song> getRandomSongs(int n, std::string& e) override {
         return m_core.getRandomSongs(n, e);
     }
-    std::vector<Song> getAllSongs(std::string& e) override { return m_core.getAllSongs(e); }
+    std::vector<Song> getAllSongs(std::string& e) override { return m_core.getAllSongsMemo(e); }
     ArtistInfo getArtistInfo(const std::string& id, std::string& e) override {
         return m_core.getArtistInfo(id, e);
     }
