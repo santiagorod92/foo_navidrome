@@ -1,3 +1,25 @@
+## [1.56.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.55.0...v1.56.0) (2026-12-31)
+
+### Highlights
+- **Streamed tracks start almost instantly.** A new **warm up the next track** switch (*Preferences ›
+  Advanced › Tools*, on by default) fetches the beginning of the next track in the background a
+  little before it is needed, so the server's transcode is ready and the connection is warm when the
+  track starts — no download of the whole file. It predicts the next track like prefetch does, and
+  does nothing for a track that already has an offline or prefetched copy. When full prefetch is on
+  it isn't needed, since prefetch already fetches the whole track.
+
+### Added
+- **offline:** prefetch now downloads the next **two** tracks instead of one, so skipping ahead
+  still plays from the local cache.
+
+### Changed
+- **offline:** *Copy Diagnostics* now also reports whether warm-up is on.
+
+### Performance
+- **subsonic:** the full song listing is cached in memory and shared by the browser and the library
+  API, so repeated listings are instant and no longer re-scan the server; concurrent listings
+  collapse into one request, and a changed server scan refreshes the cache.
+
 ## [1.55.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.54.0...v1.55.0) (2026-12-30)
 
 ### Highlights
