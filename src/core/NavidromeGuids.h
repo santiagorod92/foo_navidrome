@@ -59,6 +59,7 @@ inline constexpr GUID mainmenuPlayQueueSave     = make(0x06, 0x01);
 inline constexpr GUID mainmenuPlayQueueRestore  = make(0x06, 0x02);
 inline constexpr GUID advPrefetch               = make(0x07, 0x01);
 inline constexpr GUID advPrefetchLimit          = make(0x07, 0x02);
+inline constexpr GUID advWarmNext               = make(0x07, 0x03);
 inline constexpr GUID cfgUiLanguage             = make(0x08, 0x01);
 inline constexpr GUID cfgLastFmApiKey           = make(0x09, 0x01);
 inline constexpr GUID dspSmartFade              = make(0x0a, 0x01);

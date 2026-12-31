@@ -36,6 +36,7 @@ struct DiagnosticsInfo {
 
     bool        prefetch = false;
     std::uint64_t prefetchLimitMB = 0;
+    bool        warmNext = false;
     offline::Usage offline;
 
     std::vector<std::string> logLines;
@@ -122,7 +123,8 @@ inline std::string buildDiagnostics(const DiagnosticsInfo& d) {
            (d.prefetch ? "on, " + std::to_string(d.offline.prefetchFiles) + " cached (" +
                              offline::formatBytes(d.offline.prefetchBytes) + " of " +
                              std::to_string(d.prefetchLimitMB) + " MB)"
-                       : std::string("off")) + "\n";
+                       : std::string("off")) +
+           ", warm-up " + yesNo(d.warmNext) + "\n";
 
     out += "\n<details><summary>Recent log (" + std::to_string(d.logLines.size()) +
            " lines)</summary>\n\n```\n";

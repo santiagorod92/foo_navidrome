@@ -29,9 +29,15 @@ static advconfig_integer_factory cfg_prefetch_limit(
     navidrome::guids::advPrefetchLimit, advconfig_branch::guid_branch_tools, 0.0,
     navidrome::offline::kDefaultPrefetchLimitMB, 64, 1024 * 1024);
 
+static advconfig_checkbox_factory cfg_warm_next(
+    "Navidrome: warm up the next track for an instant start", "foo_navidrome.warm_next",
+    navidrome::guids::advWarmNext, advconfig_branch::guid_branch_tools, 0.0, true);
+
 bool navidrome::prefetchEnabled() { return cfg_prefetch.get(); }
 
 std::uint64_t navidrome::prefetchLimitMB() { return cfg_prefetch_limit.get(); }
+
+bool navidrome::warmNextEnabled() { return cfg_warm_next.get(); }
 
 navidrome::offline::Store& navidrome::offlineStore() {
     static offline::Store store(
@@ -90,34 +96,76 @@ bool fetchInto(navidrome::offline::Slot slot, const navidrome::offline::Item& it
 
 std::mutex                            g_prefetchMutex;
 std::shared_ptr<abort_callback_impl>  g_prefetchAbort;
+std::mutex                            g_warmMutex;
+std::shared_ptr<abort_callback_impl>  g_warmAbort;
 
-void prefetch(navidrome::offline::Item item) {
+constexpr t_filesize kWarmBytes = 1 << 20;
+
+void prefetch(std::vector<navidrome::offline::Item> items) {
+    if (items.empty()) return;
     auto abort = std::make_shared<abort_callback_impl>();
     {
         std::lock_guard<std::mutex> lock(g_prefetchMutex);
         if (g_prefetchAbort) g_prefetchAbort->abort();
         g_prefetchAbort = abort;
     }
-    std::thread([item = std::move(item), abort]() {
+    std::thread([items = std::move(items), abort]() {
         navidrome::dbg::runGuarded("Offline", "prefetch", [&] {
-            const std::string url = navidrome::libraryCore().streamURL(item.id);
+            for (const auto& item : items) {
+                if (abort->is_aborting()) return;
+                const std::string url = navidrome::libraryCore().streamURL(item.id);
+                if (url.empty()) continue;
+                NAVIDROME_LOG("Offline", "prefetch id=" + item.id + " suffix=" + item.suffix);
+                std::string err;
+                bool ok = false;
+                try {
+                    ok = fetchInto(navidrome::offline::Slot::Prefetch, item, url, *abort, nullptr, err);
+                } catch (const exception_aborted&) {
+                    NAVIDROME_LOG("Offline", "prefetch id=" + item.id + " aborted");
+                    return;
+                }
+                if (!ok) {
+                    NAVIDROME_WARN("Offline", "prefetch id=" + item.id + " failed: " + err);
+                    continue;
+                }
+                const std::size_t evicted =
+                    navidrome::offlineStore().evictPrefetch(navidrome::prefetchLimitMB() << 20);
+                NAVIDROME_LOG("Offline", "prefetch id=" + item.id + " done, evicted " + std::to_string(evicted));
+            }
+        });
+    }).detach();
+}
+
+void warmUp(std::string id) {
+    auto abort = std::make_shared<abort_callback_impl>();
+    {
+        std::lock_guard<std::mutex> lock(g_warmMutex);
+        if (g_warmAbort) g_warmAbort->abort();
+        g_warmAbort = abort;
+    }
+    std::thread([id = std::move(id), abort]() {
+        navidrome::dbg::runGuarded("Offline", "warm-up", [&] {
+            const std::string url = navidrome::libraryCore().streamURL(id);
             if (url.empty()) return;
-            NAVIDROME_LOG("Offline", "prefetch id=" + item.id + " suffix=" + item.suffix);
-            std::string err;
-            bool ok = false;
+            NAVIDROME_LOG("Offline", "warm-up id=" + id);
             try {
-                ok = fetchInto(navidrome::offline::Slot::Prefetch, item, url, *abort, nullptr, err);
+                http_request::ptr req = http_client::get()->create_request("GET");
+                for (const auto& h : navidrome::parseHeaderLines(navidrome::cfg_custom_headers.get().c_str()))
+                    req->add_header(h.c_str());
+                file::ptr in = req->run(url.c_str(), *abort);
+                std::vector<char> buf(256 * 1024);
+                t_filesize done = 0;
+                while (done < kWarmBytes) {
+                    const t_size n = in->read(buf.data(), buf.size(), *abort);
+                    if (n == 0) break;
+                    done += n;
+                }
+                NAVIDROME_LOG("Offline", "warm-up id=" + id + " primed " + std::to_string(done) + " bytes");
             } catch (const exception_aborted&) {
-                NAVIDROME_LOG("Offline", "prefetch id=" + item.id + " aborted");
-                return;
+                NAVIDROME_LOG("Offline", "warm-up id=" + id + " aborted");
+            } catch (const std::exception& e) {
+                NAVIDROME_WARN("Offline", "warm-up id=" + id + " failed: " + e.what());
             }
-            if (!ok) {
-                NAVIDROME_WARN("Offline", "prefetch id=" + item.id + " failed: " + err);
-                return;
-            }
-            const std::size_t evicted =
-                navidrome::offlineStore().evictPrefetch(navidrome::prefetchLimitMB() << 20);
-            NAVIDROME_LOG("Offline", "prefetch id=" + item.id + " done, evicted " + std::to_string(evicted));
         });
     }).detach();
 }
@@ -131,11 +179,18 @@ bool findPlayingFrom(playlist_manager::ptr pm, t_size pl, const metadb_handle_pt
     return false;
 }
 
-bool predictNextTrack(const metadb_handle_ptr& playing, metadb_handle_ptr& out, std::string& why) {
+std::size_t predictNextTracks(const metadb_handle_ptr& playing, std::size_t depth,
+                              std::vector<metadb_handle_ptr>& out, std::string& why) {
+    out.clear();
     auto pm = playlist_manager::get();
     pfc::list_t<t_playback_queue_item> queue;
     pm->queue_get_contents(queue);
-    if (queue.get_count() > 0) { out = queue[0].m_handle; why = "playback queue"; return out.is_valid(); }
+    if (queue.get_count() > 0) {
+        for (t_size i = 0; i < queue.get_count() && out.size() < depth; ++i)
+            if (queue[i].m_handle.is_valid()) out.push_back(queue[i].m_handle);
+        why = "playback queue";
+        return out.size();
+    }
 
     t_size pl = pfc_infinite, idx = pfc_infinite;
     const bool located = pm->get_playing_item_location(&pl, &idx);
@@ -144,22 +199,30 @@ bool predictNextTrack(const metadb_handle_ptr& playing, metadb_handle_ptr& out, 
         if (!located) pl = pm->get_playing_playlist();
         if (pl == pfc_infinite || playing.is_empty() || !findPlayingFrom(pm, pl, playing, from, idx)) {
             why = "playing item not in a playlist";
-            return false;
+            return 0;
         }
     }
     const t_size count = pm->playlist_get_item_count(pl);
     const char* order = pm->playback_order_get_name(pm->playback_order_get_active());
     const std::string orderName = order ? order : "?";
     const bool repeatAll = orderName == "Repeat (playlist)";
-    if (!repeatAll && orderName != "Default") { why = "playback order \"" + orderName + "\" can't be predicted"; return false; }
-    t_size next = idx + 1;
-    if (next >= count) {
-        if (!repeatAll) { why = "last track of the playlist"; return false; }
-        next = 0;
+    if (!repeatAll && orderName != "Default") { why = "playback order \"" + orderName + "\" can't be predicted"; return 0; }
+    const auto indices = navidrome::offline::nextPlaylistIndices(idx, count, repeatAll, depth);
+    if (indices.empty()) { why = count <= 1 ? "single-track playlist" : "last track of the playlist"; return 0; }
+    for (std::size_t i : indices) {
+        metadb_handle_ptr h;
+        if (pm->playlist_get_item_handle(h, pl, i)) out.push_back(h);
     }
-    if (next == idx) { why = "single-track playlist"; return false; }
-    why = "index " + std::to_string(next) + " of " + std::to_string(count) + " (" + orderName + ")";
-    return pm->playlist_get_item_handle(out, pl, next);
+    why = "index " + std::to_string(indices[0]) + " of " + std::to_string(count) + " (" + orderName + "), " +
+          std::to_string(out.size()) + " ahead";
+    return out.size();
+}
+
+bool predictNextTrack(const metadb_handle_ptr& playing, metadb_handle_ptr& out, std::string& why) {
+    std::vector<metadb_handle_ptr> next;
+    if (predictNextTracks(playing, 1, next, why) == 0) return false;
+    out = next[0];
+    return out.is_valid();
 }
 
 static std::atomic<bool> g_removalPending{ false };
@@ -178,25 +241,35 @@ public:
 
     void on_playback_new_track(metadb_handle_ptr playing) override {
         purgeDeferredRemovals("on track change");
-        if (!navidrome::prefetchEnabled() || !navidrome::libraryCore().isConfigured()) return;
+        if (!navidrome::libraryCore().isConfigured()) return;
         if (navidrome::cfg_local_playback.get()) {
             NAVIDROME_LOG("Offline", "prefetch: local playback is on, skipping");
             return;
         }
-        metadb_handle_ptr next;
+        const bool doPrefetch = navidrome::prefetchEnabled();
+        const bool doWarm = navidrome::warmNextEnabled() && !doPrefetch;
+        if (!doPrefetch && !doWarm) return;
+
+        std::vector<metadb_handle_ptr> next;
         std::string why;
-        if (!predictNextTrack(playing, next, why)) { NAVIDROME_LOG("Offline", "prefetch: nothing to do, " + why); return; }
-        const navidrome::TrackURI t = navidrome::parseTrackURI(next->get_path());
-        if (t.id.empty() || t.suffix.empty()) { NAVIDROME_LOG("Offline", "prefetch: next track isn't from Navidrome"); return; }
-        const std::string suffix = streamSuffix(t.suffix);
-        const auto& store = navidrome::offlineStore();
-        if (store.has(navidrome::offline::Slot::Pinned, t.id, t.suffix)
-            || store.has(navidrome::offline::Slot::Prefetch, t.id, suffix)) {
-            NAVIDROME_LOG("Offline", "prefetch: id=" + t.id + " already cached");
-            return;
-        }
+        predictNextTracks(playing, navidrome::offline::kPrefetchDepth, next, why);
+        if (next.empty()) { NAVIDROME_LOG("Offline", "prefetch: nothing to do, " + why); return; }
         NAVIDROME_LOG("Offline", "prefetch: next is " + why);
-        prefetch({ t.id, suffix, t.title });
+
+        const auto& store = navidrome::offlineStore();
+        bool warmed = false;
+        std::vector<navidrome::offline::Item> toPrefetch;
+        for (const auto& handle : next) {
+            const navidrome::TrackURI t = navidrome::parseTrackURI(handle->get_path());
+            if (t.id.empty() || t.suffix.empty()) continue;
+            const std::string suffix = streamSuffix(t.suffix);
+            const bool cached = store.has(navidrome::offline::Slot::Pinned, t.id, t.suffix)
+                             || store.has(navidrome::offline::Slot::Prefetch, t.id, suffix);
+            if (cached) { NAVIDROME_LOG("Offline", "prefetch: id=" + t.id + " already cached"); continue; }
+            if (doWarm && !warmed) { warmUp(t.id); warmed = true; }
+            if (doPrefetch) toPrefetch.push_back({ t.id, suffix, t.title });
+        }
+        if (!toPrefetch.empty()) prefetch(std::move(toPrefetch));
     }
 
     void on_playback_starting(play_control::t_track_command, bool) override {}
@@ -234,8 +307,12 @@ public:
         }).detach();
     }
     void on_quit() override {
-        std::lock_guard<std::mutex> lock(g_prefetchMutex);
-        if (g_prefetchAbort) g_prefetchAbort->abort();
+        {
+            std::lock_guard<std::mutex> lock(g_prefetchMutex);
+            if (g_prefetchAbort) g_prefetchAbort->abort();
+        }
+        std::lock_guard<std::mutex> lock(g_warmMutex);
+        if (g_warmAbort) g_warmAbort->abort();
     }
 };
 

@@ -11,6 +11,7 @@ enum class Slot { Pinned, Prefetch };
 
 constexpr std::uint64_t kDefaultPrefetchLimitMB = 1024;
 constexpr std::size_t   kPrefetchKeepNewest     = 2;
+constexpr std::size_t   kPrefetchDepth          = 2;
 
 struct CacheFile {
     std::string   name;
@@ -37,6 +38,9 @@ std::string cacheFileName(const std::string& id, const std::string& suffix);
 
 std::vector<std::string> evictionPlan(std::vector<CacheFile> files, std::uint64_t limitBytes,
                                       std::size_t keepNewest = kPrefetchKeepNewest);
+
+std::vector<std::size_t> nextPlaylistIndices(std::size_t current, std::size_t count,
+                                             bool repeatAll, std::size_t depth = kPrefetchDepth);
 
 std::string formatBytes(std::uint64_t bytes);
 

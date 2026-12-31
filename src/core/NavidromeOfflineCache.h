@@ -15,6 +15,7 @@ std::string offlineCachedPath(const TrackURI& track);
 
 bool          prefetchEnabled();
 std::uint64_t prefetchLimitMB();
+bool          warmNextEnabled();
 
 void makeAvailableOffline(std::vector<offline::Item> items);
 void removeOfflineCopies(const std::vector<std::string>& ids);

@@ -268,18 +268,26 @@ parts:
   foo_navidrome's point of view and deleted from disk when that track stops.
 - **Prefetch** (`prefetch/`) — off by default. Turn it on in *Preferences ›
   Advanced › Tools › Navidrome: prefetch the next track to a local cache*.
-  While a track plays, the next one is downloaded in the background, in the
-  current *Stream as* format, so it starts without buffering and survives a
-  dropped connection. The next track is known when foobar2000 plays in order:
-  the playback queue, then the following playlist entry with the *Default* or
+  While a track plays, the next two are downloaded in the background, in the
+  current *Stream as* format, so they start without buffering and survive a
+  dropped connection. The next tracks are known when foobar2000 plays in order:
+  the playback queue, then the following playlist entries with the *Default* or
   *Repeat (playlist)* order (shuffle and random orders can't be predicted, so
   nothing is prefetched there). *Navidrome: prefetch cache size (MB)* (default
   1024) caps this part; the oldest files go first, and the two newest are always
   kept. Turning prefetch off empties it at the next start.
+- **Warm-up** — on by default. *Preferences › Advanced › Tools › Navidrome:
+  warm up the next track for an instant start*. When prefetch is off, the first
+  part of the next track (about 1 MB) is fetched in the background a little
+  before it is needed. This primes the server's transcode and keeps the
+  connection warm, so the track starts almost instantly without downloading it
+  whole. It predicts the next track the same way prefetch does, and does nothing
+  for a track that already has an offline or prefetched copy. When full prefetch
+  is on it is not needed, since prefetch already fetches the whole track.
 
 Ratings still need the server. Plays of an offline track are reported once the
 server is reachable again (see scrobbling above). *Copy Diagnostics*
-reports how many files each part holds and their size.
+reports how many files each part holds and their size, and whether warm-up is on.
 
 ### Language
 

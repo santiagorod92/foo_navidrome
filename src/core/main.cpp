@@ -214,6 +214,7 @@ std::string navidrome::collectDiagnostics() {
     d.uiLanguage      = i18n::languageCode(i18n::language());
     d.prefetch        = prefetchEnabled();
     d.prefetchLimitMB = prefetchLimitMB();
+    d.warmNext        = warmNextEnabled();
     d.offline         = offlineStore().usage();
 
     NAVIDROME_LOG("Env", std::string("diagnostics collected, server ") +

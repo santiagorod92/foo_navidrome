@@ -93,6 +93,23 @@ std::vector<std::string> evictionPlan(std::vector<CacheFile> files, std::uint64_
     return evict;
 }
 
+std::vector<std::size_t> nextPlaylistIndices(std::size_t current, std::size_t count,
+                                             bool repeatAll, std::size_t depth) {
+    std::vector<std::size_t> out;
+    if (count <= 1 || current >= count || depth == 0) return out;
+    const std::size_t want = depth < count - 1 ? depth : count - 1;
+    for (std::size_t step = 1; out.size() < want; ++step) {
+        std::size_t idx = current + step;
+        if (idx >= count) {
+            if (!repeatAll) break;
+            idx %= count;
+        }
+        if (idx == current) break;
+        out.push_back(idx);
+    }
+    return out;
+}
+
 std::string serverErrorInBody(const std::string& head) {
     std::size_t i = 0;
     while (i < head.size() && (head[i] == ' ' || head[i] == '\n' || head[i] == '\r' || head[i] == '\t')) ++i;

@@ -172,3 +172,14 @@ TEST_CASE(testOfflineCacheDeferredRemoval) {
     check(store.purgeRemoved(&pending) == 1 && pending == 0 && !fs::exists(busy), "and deletes it once closed");
 #endif
 }
+
+TEST_CASE(testNextPlaylistIndices) {
+    check(nextPlaylistIndices(0, 5, false, 2) == (std::vector<std::size_t>{ 1, 2 }), "default order: the next two");
+    check(nextPlaylistIndices(3, 5, false, 2) == (std::vector<std::size_t>{ 4 }), "default order stops at the end");
+    check(nextPlaylistIndices(4, 5, false, 2).empty(), "last track has no successor");
+    check(nextPlaylistIndices(4, 5, true, 2) == (std::vector<std::size_t>{ 0, 1 }), "repeat wraps past the end");
+    check(nextPlaylistIndices(0, 1, true, 2).empty(), "single track never predicts itself");
+    check(nextPlaylistIndices(0, 2, true, 2) == (std::vector<std::size_t>{ 1 }), "two tracks: only the other one");
+    check(nextPlaylistIndices(0, 5, true, 10) == (std::vector<std::size_t>{ 1, 2, 3, 4 }), "depth is capped at distinct tracks");
+    check(nextPlaylistIndices(0, 5, false, 0).empty(), "zero depth predicts nothing");
+}

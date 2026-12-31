@@ -139,8 +139,11 @@ TEST_CASE(testDiagnosticsText) {
     d.offline.prefetchFiles = 2;
     d.offline.prefetchBytes = 12ull << 20;
     check(contains(navidrome::buildDiagnostics(d),
-                   "UI language: es\n- Offline: 3 pinned (30 MB), prefetch on, 2 cached (12 MB of 1024 MB)"),
-          "offline usage and the prefetch limit are reported");
+                   "UI language: es\n- Offline: 3 pinned (30 MB), prefetch on, 2 cached (12 MB of 1024 MB), warm-up off"),
+          "offline usage, the prefetch limit and the warm-up state are reported");
+    d.warmNext = true;
+    check(contains(navidrome::buildDiagnostics(d), "of 1024 MB), warm-up on"),
+          "warm-up on is reported");
 
     d.serverReached = false;
     d.serverError   = "Could not connect to https://music.example.com";
