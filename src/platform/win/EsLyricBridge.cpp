@@ -175,8 +175,8 @@ std::string EsLyricBridge::installOrUpdate(
     const auto configPath = joinPath(basePath,
         L"scripts\\lib\\foo_navidrome\\config.js");
     const auto config = buildEsLyricConfigJs(context.serverUrl, context.username,
-        context.password, context.salt, parseHeaders(context.customHeaders),
-        COMPONENT_VERSION, debug);
+        context.password, context.salt, context.apiKey,
+        parseHeaders(context.customHeaders), COMPONENT_VERSION, debug);
 
     if (!writeFileAtomically(configPath, config))
         return "Failed to write ESLyric config file";

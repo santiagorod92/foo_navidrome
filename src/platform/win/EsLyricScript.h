@@ -45,9 +45,14 @@ function parseSongId(rawPath) {
 function endpointUrl(endpoint, parameters) {
   let url = config.serverUrl;
   while (url.endsWith('/')) url = url.substring(0, url.length - 1);
-  url += '/rest/' + endpoint + '?u=' + encodeURIComponent(config.username);
-  url += '&t=' + encodeURIComponent(config.token);
-  url += '&s=' + encodeURIComponent(config.salt);
+  url += '/rest/' + endpoint + '?';
+  if (config.apiKey) {
+    url += 'apiKey=' + encodeURIComponent(config.apiKey);
+  } else {
+    url += 'u=' + encodeURIComponent(config.username);
+    url += '&t=' + encodeURIComponent(config.token);
+    url += '&s=' + encodeURIComponent(config.salt);
+  }
   url += '&v=1.16.1&c=foo_navidrome&f=json';
   if (parameters) url += '&' + parameters;
   return url;
@@ -118,7 +123,8 @@ function requestLegacy(meta, man) {
 }
 
 export function getLyrics(meta, man) {
-  if (!config.serverUrl || !config.username || !config.token || man.checkAbort()) return;
+  if (!config.serverUrl || man.checkAbort()) return;
+  if (!config.apiKey && (!config.username || !config.token)) return;
   const rawPath = meta.rawPath || meta.path || '';
   if (config.debug && !debugLogged) {
     const safePath = rawPath.startsWith('navidrome://') ? rawPath : rawPath.split('?')[0];

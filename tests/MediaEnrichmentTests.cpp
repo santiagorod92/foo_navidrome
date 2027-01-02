@@ -85,31 +85,6 @@ TEST_CASE(testIdentifiers) {
     check(!isNavidromeArtPath(nullptr), "isNavidromeArtPath rejects a null path");
 }
 
-TEST_CASE(testCoverUrl) {
-    const auto url = navidrome::buildCoverArtUrl(" HTTPS://Example.COM/root/ ",
-        "user name", "distinct-password-9", "salt-42", "封面/id+", 300);
-    check(url.find("https://example.com/root/rest/getCoverArt.view?") == 0,
-        "server identity is normalized");
-    check(url.find("u=user%20name") != std::string::npos, "username is encoded");
-    check(url.find("t=404424f3a47ba68fb27a01d8c4eea719") != std::string::npos,
-        "MD5 token matches known vector");
-    check(url.find("s=salt-42") != std::string::npos, "salt is present");
-    check(url.find("id=%E5%B0%81%E9%9D%A2%2Fid%2B") != std::string::npos,
-        "cover id is encoded exactly once");
-    check(url.find("size=300") != std::string::npos, "requested size is present");
-    check(url.find("distinct-password-9") == std::string::npos,
-        "raw password is absent from URL");
-
-    const auto noSize = navidrome::buildCoverArtUrl("https://s", "u", "p",
-        "salt", "cid", 0);
-    check(noSize.find("size=") == std::string::npos,
-        "size is omitted entirely when not positive");
-    check(noSize.find("v=1.16.1") != std::string::npos &&
-          noSize.find("c=foo_navidrome") != std::string::npos &&
-          noSize.find("f=json") != std::string::npos,
-        "the fixed Subsonic client params are always present");
-}
-
 TEST_CASE(testClassification) {
     using navidrome::FetchClass;
     using navidrome::classifyBody;
@@ -276,7 +251,7 @@ TEST_CASE(testCache) {
 TEST_CASE(testConfig) {
     const std::string password = "distinct-password-9";
     const auto config = navidrome::buildEsLyricConfigJs(
-        " HTTPS://Example.COM/root/ ", "user\"name", password, "salt-42",
+        " HTTPS://Example.COM/root/ ", "user\"name", password, "salt-42", "",
         {{"X-Access", "line1\r\nline2"}, {"中文", "值😀"}}, "1.3.0");
     check(config.find("export const config") != std::string::npos,
         "config module exports canonical object");
@@ -295,32 +270,36 @@ TEST_CASE(testConfig) {
     check(config.find("componentVersion: \"1.3.0\"") != std::string::npos,
         "config exposes the caller's componentVersion (no hardcoded script version)");
     check(config == navidrome::buildEsLyricConfigJs(
-        " HTTPS://Example.COM/root/ ", "user\"name", password, "salt-42",
+        " HTTPS://Example.COM/root/ ", "user\"name", password, "salt-42", "",
         {{"X-Access", "line1\r\nline2"}, {"中文", "值😀"}}, "1.3.0"),
         "config generation is stable");
+    check(config.find("apiKey: \"\"") != std::string::npos,
+        "config carries an empty apiKey field when none is set");
 
     const auto withDebug = navidrome::buildEsLyricConfigJs(
-        "https://s", "u", "p", "salt", {}, "2.0.0", true);
+        "https://s", "u", "p", "salt", "", {}, "2.0.0", true);
     check(withDebug.find("debug: true") != std::string::npos,
         "the debug flag is honoured when set");
     check(withDebug.find("headers: {}") != std::string::npos,
         "an empty header list renders as an empty object");
+
+    const auto withKey = navidrome::buildEsLyricConfigJs(
+        "https://s", "", "", "", "nd_key 9", {}, "2.0.0");
+    check(withKey.find("apiKey: \"nd_key 9\"") != std::string::npos,
+        "an API key is carried verbatim for the searcher to send as apiKey=");
 }
 
 TEST_CASE(testMd5KnownAnswers) {
-    const auto emptyToken = navidrome::buildCoverArtUrl(
-        "https://s", "u", "", "", "cid", 0);
-    check(emptyToken.find("t=d41d8cd98f00b204e9800998ecf8427e") != std::string::npos,
+    const auto emptyToken = navidrome::buildEsLyricConfigJs(
+        "https://s", "u", "", "", "", {}, "1.0.0");
+    check(emptyToken.find("token: \"d41d8cd98f00b204e9800998ecf8427e\"") != std::string::npos,
         "md5(\"\") matches the well-known digest");
 
-    const auto url = navidrome::buildCoverArtUrl("https://s", "u", "pw", "st", "cid", 0);
-    const auto at = url.find("&t=") + 3;
-    const auto token = url.substr(at, url.find('&', at) - at);
-    check(token.size() == 32, "an MD5 hex digest is 32 characters");
     const auto cfg = navidrome::buildEsLyricConfigJs(
-        "https://s", "u", "pw", "st", {}, "1.0.0");
-    check(cfg.find("token: \"" + token + "\"") != std::string::npos,
-        "cover-art URL and ESLyric config derive the same token from the same creds");
+        "https://s", "u", "pw", "st", "", {}, "1.0.0");
+    const auto at = cfg.find("token: \"") + 8;
+    const auto token = cfg.substr(at, cfg.find('"', at) - at);
+    check(token.size() == 32, "an MD5 hex digest is 32 characters");
 }
 
 TEST_CASE(testCrossParserParity) {

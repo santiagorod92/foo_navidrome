@@ -14,6 +14,7 @@ struct SubsonicRequestContext {
     std::string username;
     std::string password;
     std::string salt;
+    std::string apiKey;
     std::string customHeaders;
 };
 
@@ -119,9 +120,6 @@ public:
     bool        canSeekByTimeOffset();
     std::string downloadURL(const std::string& songId);
     std::string coverArtURL(const std::string& id, int size = 0);
-    std::string coverArtURL(const SubsonicRequestContext& context,
-                            const std::string& id, int size = 0) const;
-
 
     struct BinaryFetchResult {
         FetchClass cls;

@@ -1,3 +1,14 @@
+## [1.56.1](https://github.com/santiagorod92/foo_navidrome/compare/v1.56.0...v1.56.1) (2027-01-02)
+
+### Fixed
+- **windows:** album artwork now loads when signing in with an **API key** instead of a user name
+  and password. The cover-art request was still using the old password-based authentication, so
+  after switching to an API key and clearing the user name and password, covers came back empty
+  ([#68](https://github.com/santiagorod92/foo_navidrome/issues/68)).
+- **windows:** the ESLyric searcher script also works with API-key sign-in now. It was sending the
+  old password-based authentication too, so it found no lyrics when only an API key was configured.
+  Restart foobar2000 after changing credentials for the searcher to pick them up.
+
 ## [1.56.0](https://github.com/santiagorod92/foo_navidrome/compare/v1.55.0...v1.56.0) (2026-12-31)
 
 ### Highlights

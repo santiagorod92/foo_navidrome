@@ -14,13 +14,6 @@ std::string uriEncode(const std::string& value);
 std::string uriDecode(const std::string& value);
 std::string normalizeMediaServerUrl(const std::string& value);
 
-std::string buildCoverArtUrl(const std::string& serverUrl,
-                             const std::string& username,
-                             const std::string& password,
-                             const std::string& salt,
-                             const std::string& coverId,
-                             int size = 0);
-
 enum class FetchClass {
     Ok,
     NotFound,
@@ -90,6 +83,7 @@ std::string buildEsLyricConfigJs(
     const std::string& username,
     const std::string& password,
     const std::string& salt,
+    const std::string& apiKey,
     const std::vector<std::pair<std::string, std::string>>& headers,
     const std::string& componentVersion,
     bool debug = false);

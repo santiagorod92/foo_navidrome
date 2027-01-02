@@ -162,19 +162,6 @@ std::string normalizeMediaServerUrl(const std::string& value) {
     return result;
 }
 
-std::string buildCoverArtUrl(const std::string& serverUrl,
-                             const std::string& username,
-                             const std::string& password,
-                             const std::string& salt,
-                             const std::string& coverId,
-                             int size) {
-    auto result = normalizeMediaServerUrl(serverUrl) + "/rest/getCoverArt.view?u=" +
-        uriEncode(username) + "&t=" + md5Hex(password + salt) + "&s=" + uriEncode(salt) +
-        "&v=1.16.1&c=foo_navidrome&f=json&id=" + uriEncode(coverId);
-    if (size > 0) result += "&size=" + std::to_string(size);
-    return result;
-}
-
 FetchClass classifyHttpStatus(std::uint32_t status) {
     if (status == 200) return FetchClass::Ok;
     if (status == 401 || status == 403) return FetchClass::Auth;
@@ -405,6 +392,7 @@ std::string buildEsLyricConfigJs(
     const std::string& username,
     const std::string& password,
     const std::string& salt,
+    const std::string& apiKey,
     const std::vector<std::pair<std::string, std::string>>& headers,
     const std::string& componentVersion,
     bool debug) {
@@ -416,6 +404,7 @@ std::string buildEsLyricConfigJs(
            << "  username: \"" << jsEscape(username) << "\",\n"
            << "  token: \"" << md5Hex(password + salt) << "\",\n"
            << "  salt: \"" << jsEscape(salt) << "\",\n"
+           << "  apiKey: \"" << jsEscape(apiKey) << "\",\n"
            << "  componentVersion: \"" << jsEscape(componentVersion) << "\",\n"
            << "  headers: {";
     for (std::size_t index = 0; index < headers.size(); ++index) {

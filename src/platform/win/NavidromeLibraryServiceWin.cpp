@@ -64,7 +64,7 @@ navidrome::SubsonicCore& navidrome::libraryCore() {
 std::vector<uint8_t> navidrome::libraryFetchCoverFromServer(const std::string& id, int size, abort_callback& abort) {
     auto& client = navidrome::SubsonicClientWin::get();
     auto ctx = client.snapshot();
-    auto result = client.httpGetBinary(ctx, client.coverArtURL(ctx, id, size), 20u * 1024 * 1024, abort);
+    auto result = client.httpGetBinary(ctx, client.coverArtURL(id, size), 20u * 1024 * 1024, abort);
     if (result.cls == navidrome::FetchClass::Aborted) throw exception_aborted();
     if (result.cls != navidrome::FetchClass::Ok) {
         logCoverError(result.cls, id);

@@ -130,6 +130,7 @@ navidrome::SubsonicRequestContext navidrome::SubsonicClientWin::snapshot() const
     context.username = cfg_username.get().c_str();
     context.password = cfg_password.get().c_str();
     context.salt = effectiveSalt(cfg_salt.get().c_str());
+    context.apiKey = cfg_api_key.get().c_str();
     context.customHeaders = cfg_custom_headers.get().c_str();
     return context;
 }
@@ -358,11 +359,6 @@ std::string navidrome::SubsonicClientWin::downloadURL(const std::string& songId)
 }
 std::string navidrome::SubsonicClientWin::coverArtURL(const std::string& id, int size) {
     return m_core->coverArtURL(id, size);
-}
-std::string navidrome::SubsonicClientWin::coverArtURL(
-        const SubsonicRequestContext& context, const std::string& id, int size) const {
-    return buildCoverArtUrl(context.serverUrl, context.username, context.password,
-        context.salt, id, size);
 }
 
 bool navidrome::SubsonicClientWin::httpDownloadToFile(const std::string& urlStr,
